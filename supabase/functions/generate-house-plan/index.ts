@@ -57,8 +57,8 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
         prompt: floorPlanPrompt,
         n: 1,
         size: "1024x1024",
-        quality: "high",
-        response_format: "url"
+        quality: "high"
+        // Note: gpt-image-1 always returns base64, no response_format parameter needed
       })
     });
 
@@ -97,13 +97,17 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
     const floorPlanData = await floorPlanResponse.json();
     console.log("Floor plan response received from OpenAI");
     
-    const floorPlanImage = floorPlanData.data?.[0]?.url;
+    // gpt-image-1 returns base64 encoded images
+    const floorPlanBase64 = floorPlanData.data?.[0]?.b64_json;
     
-    if (!floorPlanImage) {
-      console.error("No floor plan image URL in OpenAI response");
+    if (!floorPlanBase64) {
+      console.error("No floor plan image in OpenAI response");
       throw new Error("Failed to generate floor plan image");
     }
 
+    // Convert base64 to data URL
+    const floorPlanImage = `data:image/png;base64,${floorPlanBase64}`;
+    
     console.log("Floor plan generated successfully");
 
     // Update database with the generated image
