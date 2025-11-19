@@ -131,7 +131,11 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log("OTP verified successfully");
 
-    // Create or sign in user in Supabase Auth
+    // Create or get existing user
+    let userId: string;
+    let userPhone: string = phone;
+    
+    // Try to create a new user
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       phone,
       phone_confirm: true,
@@ -139,7 +143,7 @@ const handler = async (req: Request): Promise<Response> => {
     });
 
     if (authError) {
-      // If user already exists, try to get their data
+      // User might already exist, try to find them
       const { data: { users }, error: listError } = await supabase.auth.admin.listUsers();
       
       if (listError) {
@@ -154,42 +158,68 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const existingUser = users.find(u => u.phone === phone);
-      if (existingUser) {
-        // Generate session token for existing user
-        const { data: sessionData, error: sessionError } = await supabase.auth.admin.generateLink({
-          type: 'magiclink',
-          email: existingUser.email || `${phone}@temp.com`,
-        });
-
-        if (sessionError) {
-          console.error("Failed to generate session:", sessionError);
-          return new Response(
-            JSON.stringify({ error: "Session creation failed" }),
-            {
-              status: 500,
-              headers: { "Content-Type": "application/json", ...corsHeaders },
-            }
-          );
-        }
-
+      if (!existingUser) {
+        console.error("User not found after creation failed");
         return new Response(
-          JSON.stringify({ 
-            success: true,
-            user: existingUser,
-            message: "OTP verified successfully"
-          }),
+          JSON.stringify({ error: "User creation failed" }),
           {
-            status: 200,
+            status: 500,
             headers: { "Content-Type": "application/json", ...corsHeaders },
           }
         );
       }
+      
+      userId = existingUser.id;
+    } else {
+      userId = authData.user.id;
     }
+
+    // Generate access token for the user
+    const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
+      type: 'magiclink',
+      email: `${phone.replace('+', '')}@phone.auth`,
+      options: {
+        redirectTo: `${Deno.env.get("SUPABASE_URL")}/auth/v1/verify`,
+      }
+    });
+
+    if (linkError) {
+      console.error("Failed to generate auth link:", linkError);
+      return new Response(
+        JSON.stringify({ error: "Session creation failed" }),
+        {
+          status: 500,
+          headers: { "Content-Type": "application/json", ...corsHeaders },
+        }
+      );
+    }
+
+    // Extract tokens from the generated link
+    const url = new URL(linkData.properties.action_link);
+    const access_token = url.searchParams.get('token');
+    const refresh_token = url.searchParams.get('refresh_token');
+
+    // Insert or update profile
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .upsert({
+        id: userId,
+        phone: phone,
+      }, {
+        onConflict: 'id'
+      });
+
+    if (profileError) {
+      console.error("Failed to create profile:", profileError);
+    }
+
+    console.log("Session tokens generated successfully");
 
     return new Response(
       JSON.stringify({ 
         success: true,
-        user: authData?.user,
+        access_token,
+        refresh_token,
         message: "OTP verified successfully"
       }),
       {
