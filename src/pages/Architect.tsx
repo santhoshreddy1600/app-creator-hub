@@ -118,10 +118,13 @@ const Architect = () => {
     });
 
     try {
-      // Update payment_id with UTR
+      // Update UTR number for verification
       const { error: updateError } = await supabase
         .from("architect_plans")
-        .update({ payment_id: utrNumber })
+        .update({ 
+          utr_number: utrNumber,
+          payment_status: "processing" 
+        })
         .eq("id", currentPlanId);
 
       if (updateError) throw updateError;
