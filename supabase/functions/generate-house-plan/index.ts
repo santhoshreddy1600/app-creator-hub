@@ -24,10 +24,8 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
-    // Generate house plan image using AI
-    const floorDescription = floors > 1 
-      ? `This is a ${floors}-floor building. Create separate floor plans for each floor (Ground floor, 1st floor${floors > 2 ? `, and floors up to ${floors}` : ''}).` 
-      : 'This is a single-floor (ground floor) house.';
+    // Generate house plan image using AI - single floor only
+    const floorDescription = 'This is a single-floor (ground floor) house.';
     
     let imagePrompt = '';
     
@@ -38,7 +36,7 @@ serve(async (req) => {
 Requirements for 3D Visualization:
 - Photorealistic exterior 3D rendering with high-quality textures
 - Show the building from an attractive angle (preferably 45-degree front view)
-- ${floors > 1 ? `Display all ${floors} floors clearly visible from outside` : 'Single-story house design'}
+- Single-story house design
 - Modern contemporary architectural style with clean lines
 - Include realistic materials: walls (painted/textured), roof (tiles/concrete), windows (glass with frames), doors
 - Proper lighting and shadows (daytime scene with natural lighting)
@@ -59,7 +57,7 @@ Style: Photorealistic 3D architectural visualization, modern design, professiona
 
 Requirements:
 - Professional architectural floor plan view from above
-- ${floors > 1 ? `Show ALL ${floors} floors as separate plans clearly labeled (Ground Floor, 1st Floor, etc.)` : 'Single ground floor plan'}
+- Single ground floor plan
 - Clear room labels with dimensions in feet
 - All rooms: living room, bedrooms (${bhk}), kitchen, bathrooms, balconies
 - Vastu-compliant layout for ${facing} facing entrance
@@ -68,9 +66,8 @@ Requirements:
 - Modern architectural drawing style with clean lines
 - Wall thickness visible, door and window placements marked
 - Scale notation
-- Total area per floor: ${Math.floor(parseInt(sqft) / floors)} sq ft per floor (${sqft} sq ft total)
+- Total area: ${sqft} sq ft
 - Proper ventilation and lighting indicators
-${floors > 1 ? `- Show staircase location on each floor plan\n- Indicate vertical alignment between floors` : ''}
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
     }
