@@ -112,23 +112,6 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
-    // Mark OTP as verified
-    const { error: updateError } = await supabase
-      .from("otp_verifications")
-      .update({ verified: true })
-      .eq("id", otpRecord.id);
-
-    if (updateError) {
-      console.error("Failed to update OTP:", updateError);
-      return new Response(
-        JSON.stringify({ error: "Verification failed" }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json", ...corsHeaders },
-        }
-      );
-    }
-
     console.log("OTP verified successfully");
 
     // Check if user already exists first
@@ -218,6 +201,17 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     console.log("Session tokens generated successfully for user:", userId);
+
+    // Mark OTP as verified only after everything succeeds
+    const { error: updateError } = await supabase
+      .from("otp_verifications")
+      .update({ verified: true })
+      .eq("id", otpRecord.id);
+
+    if (updateError) {
+      console.error("Failed to update OTP:", updateError);
+      // Don't fail the request since auth succeeded
+    }
 
     return new Response(
       JSON.stringify({ 
