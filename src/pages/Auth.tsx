@@ -23,6 +23,13 @@ const Auth = () => {
   const [otpSent, setOtpSent] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
   
+  const formatPhoneNumber = (value: string) => {
+    // Remove all non-digits
+    const cleaned = value.replace(/\D/g, '');
+    // Return formatted with +91 prefix
+    return cleaned;
+  };
+  
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -99,13 +106,16 @@ const Auth = () => {
     setOtpLoading(true);
 
     try {
-      // Validate phone number format
-      if (!otpPhone || !/^\+?[1-9]\d{1,14}$/.test(otpPhone)) {
-        throw new Error("Please enter a valid phone number with country code (e.g., +1234567890)");
+      // Validate phone number format (Indian 10-digit number)
+      if (!otpPhone || !/^\d{10}$/.test(otpPhone)) {
+        throw new Error("Please enter a valid 10-digit mobile number");
       }
 
+      // Format with +91 country code
+      const fullPhone = `+91${otpPhone}`;
+
       const { data, error } = await supabase.functions.invoke('send-otp', {
-        body: { phone: otpPhone }
+        body: { phone: fullPhone }
       });
 
       if (error) throw error;
@@ -137,9 +147,12 @@ const Auth = () => {
         throw new Error("Please enter a valid 6-digit OTP");
       }
 
+      // Format with +91 country code
+      const fullPhone = `+91${otpPhone}`;
+
       const { data, error } = await supabase.functions.invoke('verify-otp', {
         body: { 
-          phone: otpPhone,
+          phone: fullPhone,
           otp: otp 
         }
       });
@@ -263,17 +276,29 @@ const Auth = () => {
               {!otpSent ? (
                 <form onSubmit={handleSendOTP} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="otpPhone">Phone Number</Label>
-                    <Input
-                      id="otpPhone"
-                      type="tel"
-                      placeholder="+91XXXXXXXXXX"
-                      value={otpPhone}
-                      onChange={(e) => setOtpPhone(e.target.value)}
-                      required
-                    />
+                    <Label htmlFor="otpPhone">Mobile Number</Label>
+                    <div className="flex gap-2">
+                      <div className="flex items-center px-3 border border-input rounded-md bg-muted">
+                        <span className="text-sm font-medium">+91</span>
+                      </div>
+                      <Input
+                        id="otpPhone"
+                        type="tel"
+                        placeholder="9876543210"
+                        value={otpPhone}
+                        onChange={(e) => {
+                          const value = e.target.value.replace(/\D/g, '');
+                          if (value.length <= 10) {
+                            setOtpPhone(value);
+                          }
+                        }}
+                        maxLength={10}
+                        required
+                        className="flex-1"
+                      />
+                    </div>
                     <p className="text-xs text-muted-foreground">
-                      Enter phone number with country code (e.g., +911234567890)
+                      Enter your 10-digit mobile number
                     </p>
                   </div>
                   <Button type="submit" className="w-full" disabled={otpLoading}>
@@ -289,12 +314,17 @@ const Auth = () => {
                       type="text"
                       placeholder="Enter 6-digit code"
                       value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '');
+                        if (value.length <= 6) {
+                          setOtp(value);
+                        }
+                      }}
                       maxLength={6}
                       required
                     />
                     <p className="text-xs text-muted-foreground">
-                      OTP sent to {otpPhone}
+                      OTP sent to +91{otpPhone}
                     </p>
                   </div>
                   <Button type="submit" className="w-full" disabled={otpLoading}>
