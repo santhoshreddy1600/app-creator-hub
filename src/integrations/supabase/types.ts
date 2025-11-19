@@ -415,6 +415,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      increment_report_count: {
+        Args: { property_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "buyer" | "seller" | "agent" | "architect"
