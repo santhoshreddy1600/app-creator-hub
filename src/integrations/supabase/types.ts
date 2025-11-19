@@ -74,6 +74,7 @@ export type Database = {
           payment_status: string
           sqft: number
           user_id: string
+          utr_number: string | null
         }
         Insert: {
           ai_generated_file?: string | null
@@ -86,6 +87,7 @@ export type Database = {
           payment_status: string
           sqft: number
           user_id: string
+          utr_number?: string | null
         }
         Update: {
           ai_generated_file?: string | null
@@ -98,6 +100,7 @@ export type Database = {
           payment_status?: string
           sqft?: number
           user_id?: string
+          utr_number?: string | null
         }
         Relationships: [
           {
