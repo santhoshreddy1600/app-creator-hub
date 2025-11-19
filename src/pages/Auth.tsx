@@ -99,11 +99,17 @@ const Auth = () => {
     setOtpLoading(true);
 
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        phone: otpPhone,
+      // Validate phone number format
+      if (!otpPhone || !/^\+?[1-9]\d{1,14}$/.test(otpPhone)) {
+        throw new Error("Please enter a valid phone number with country code (e.g., +1234567890)");
+      }
+
+      const { data, error } = await supabase.functions.invoke('send-otp', {
+        body: { phone: otpPhone }
       });
 
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
 
       setOtpSent(true);
       toast({
@@ -126,18 +132,33 @@ const Auth = () => {
     setOtpLoading(true);
 
     try {
-      const { error } = await supabase.auth.verifyOtp({
-        phone: otpPhone,
-        token: otp,
-        type: 'sms',
+      // Validate OTP format
+      if (!otp || !/^\d{6}$/.test(otp)) {
+        throw new Error("Please enter a valid 6-digit OTP");
+      }
+
+      const { data, error } = await supabase.functions.invoke('verify-otp', {
+        body: { 
+          phone: otpPhone,
+          otp: otp 
+        }
       });
 
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
 
       toast({
         title: "Success!",
-        description: "You've been logged in.",
+        description: "You've been logged in via SMS OTP.",
       });
+
+      // Manually sign in the user after OTP verification
+      // Since we're using phone auth without Supabase's built-in flow
+      if (data?.user) {
+        // Refresh the session
+        await supabase.auth.refreshSession();
+        navigate("/");
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
