@@ -145,10 +145,22 @@ const Auth = () => {
       if (data?.error) throw new Error(data.error);
 
       setOtpSent(true);
-      setResendCountdown(60); // Start 60 second countdown
+      setResendCountdown(60);
+      
+      // Show which channels were successful
+      let description = "Check your phone for the verification code.";
+      if (data?.channels) {
+        const sentVia = [];
+        if (data.channels.sms) sentVia.push("SMS");
+        if (data.channels.whatsapp) sentVia.push("WhatsApp");
+        if (sentVia.length > 0) {
+          description = `OTP sent via ${sentVia.join(" and ")}. Check your phone!`;
+        }
+      }
+      
       toast({
         title: "OTP Sent!",
-        description: "Check your phone for the verification code.",
+        description,
       });
     } catch (error: any) {
       toast({
