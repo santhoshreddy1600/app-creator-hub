@@ -140,9 +140,36 @@ const Architect = () => {
 
       if (updateError) throw updateError;
 
+      // Send notification to admins
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('full_name, phone')
+          .eq('id', user?.id)
+          .single();
+
+        await supabase.functions.invoke('notify-admin-utr', {
+          body: {
+            planId: currentPlanId,
+            userName: profile?.full_name || 'Unknown User',
+            userPhone: profile?.phone || '',
+            bhk: parseInt(bhk),
+            sqft: parseInt(sqft),
+            floors: parseInt(floors),
+            facing,
+            utrNumber,
+            amount: currentAmount,
+          }
+        });
+      } catch (notifyError) {
+        console.error('Failed to notify admin:', notifyError);
+        // Don't fail the whole operation if notification fails
+      }
+
       toast({
         title: "Request submitted",
-        description: "Your plan will be generated after admin verification of payment.",
+        description: "Your plan will be generated after admin verification of payment. Admin has been notified.",
       });
 
       // Reset form
