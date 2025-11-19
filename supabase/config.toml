@@ -1,1 +1,4 @@
 project_id = "mpxdsrvxvrfpridpybyk"
+
+[functions.generate-house-plan]
+verify_jwt = true
