@@ -24,34 +24,37 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
-    // Generate house plan using AI
-    const prompt = `Generate a detailed architectural house plan description for a ${bhk} BHK house with ${sqft} square feet, facing ${facing}. Include:
-    - Layout with room dimensions
-    - Vastu-compliant design for ${facing} facing
-    - Modern amenities
-    - Space optimization tips
-    - Ventilation and lighting considerations
-    
-    Provide a professional architectural description.`;
+    // Generate house plan image using AI
+    const imagePrompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet, facing ${facing}.
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+Requirements:
+- Professional architectural floor plan view from above
+- Clear room labels with dimensions in feet
+- All rooms: living room, bedrooms (${bhk}), kitchen, bathrooms, balconies
+- Vastu-compliant layout for ${facing} facing entrance
+- Include furniture placement suggestions
+- MUST show directional compass with clear labels: N (North), NE (Northeast), E (East), SE (Southeast), S (South), SW (Southwest), W (West), NW (Northwest)
+- Modern architectural drawing style with clean lines
+- Wall thickness visible, door and window placements marked
+- Scale notation
+- Total area: ${sqft} sq ft labeled
+- Proper ventilation and lighting indicators
+
+Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
+
+    console.log("Generating house plan image with prompt:", imagePrompt);
+
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          {
-            role: "system",
-            content: "You are an expert architect specializing in Indian residential design with Vastu expertise."
-          },
-          {
-            role: "user",
-            content: prompt
-          }
-        ],
+        model: "google/gemini-2.5-flash-image",
+        prompt: imagePrompt,
+        n: 1,
+        size: "1024x1024",
       }),
     });
 
@@ -72,23 +75,33 @@ serve(async (req) => {
     }
 
     const data = await response.json();
-    const generatedPlan = data.choices[0].message.content;
+    console.log("AI response data:", data);
+    
+    const imageUrl = data.data?.[0]?.url;
+    if (!imageUrl) {
+      throw new Error("No image URL in response");
+    }
 
     // Update the architect_plans table with the generated plan
     const { error: updateError } = await supabaseClient
       .from('architect_plans')
       .update({ 
-        ai_generated_file: generatedPlan,
+        ai_generated_file: imageUrl,
         payment_status: 'completed'
       })
       .eq('id', planId);
 
-    if (updateError) throw updateError;
+    if (updateError) {
+      console.error("Database update error:", updateError);
+      throw updateError;
+    }
+
+    console.log("Successfully generated and saved house plan for planId:", planId);
 
     return new Response(
       JSON.stringify({ 
         success: true,
-        plan: generatedPlan
+        plan: imageUrl
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
