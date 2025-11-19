@@ -11,6 +11,7 @@ import Chats from "./pages/Chats";
 import ChatDetail from "./pages/ChatDetail";
 import Profile from "./pages/Profile";
 import Architect from "./pages/Architect";
+import Admin from "./pages/Admin";
 import PropertyDetail from "./pages/PropertyDetail";
 import NotFound from "./pages/NotFound";
 
@@ -32,6 +33,7 @@ const App = () => (
           <Route path="/chat/:id" element={<ChatDetail />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/architect" element={<Architect />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="/property/:id" element={<PropertyDetail />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

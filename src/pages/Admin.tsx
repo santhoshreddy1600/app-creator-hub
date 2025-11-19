@@ -1,0 +1,277 @@
+import { NavigationBar } from "@/components/NavigationBar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ArrowLeft, Check, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+
+type ArchitectPlan = {
+  id: string;
+  user_id: string;
+  sqft: number;
+  bhk: number;
+  facing: string;
+  floors: number;
+  plan_type: string;
+  amount: number;
+  payment_status: string;
+  utr_number: string | null;
+  created_at: string;
+  profiles: {
+    full_name: string | null;
+    phone: string;
+  } | null;
+};
+
+const Admin = () => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [plans, setPlans] = useState<ArchitectPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    const checkAdminAccess = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        toast({
+          variant: "destructive",
+          title: "Authentication required",
+          description: "Please sign in to access admin panel.",
+        });
+        navigate("/auth");
+        return;
+      }
+
+      // Check if user has admin role
+      const { data: roles, error } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", session.user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+
+      if (error || !roles) {
+        toast({
+          variant: "destructive",
+          title: "Access denied",
+          description: "You don't have admin permissions.",
+        });
+        navigate("/");
+        return;
+      }
+
+      setIsAdmin(true);
+      fetchPlans();
+    };
+
+    checkAdminAccess();
+  }, [navigate, toast]);
+
+  const fetchPlans = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("architect_plans")
+        .select(`
+          *,
+          profiles (
+            full_name,
+            phone
+          )
+        `)
+        .in("payment_status", ["processing"])
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      setPlans(data || []);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error fetching plans",
+        description: error.message,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApprove = async (planId: string) => {
+    try {
+      const { error } = await supabase
+        .from("architect_plans")
+        .update({ payment_status: "approved" })
+        .eq("id", planId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Plan approved",
+        description: "The plan generation request has been approved and will be processed.",
+      });
+
+      // Trigger plan generation
+      const plan = plans.find(p => p.id === planId);
+      if (plan) {
+        const { error: genError } = await supabase.functions.invoke("generate-house-plan", {
+          body: {
+            planId: plan.id,
+            sqft: plan.sqft,
+            bhk: plan.bhk,
+            facing: plan.facing,
+            floors: plan.floors,
+            planType: plan.plan_type,
+          },
+        });
+
+        if (genError) {
+          toast({
+            variant: "destructive",
+            title: "Generation failed",
+            description: genError.message,
+          });
+        }
+      }
+
+      fetchPlans();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error approving plan",
+        description: error.message,
+      });
+    }
+  };
+
+  const handleReject = async (planId: string) => {
+    try {
+      const { error } = await supabase
+        .from("architect_plans")
+        .update({ payment_status: "rejected" })
+        .eq("id", planId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Plan rejected",
+        description: "The plan generation request has been rejected.",
+      });
+
+      fetchPlans();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error rejecting plan",
+        description: error.message,
+      });
+    }
+  };
+
+  if (!isAdmin) {
+    return null;
+  }
+
+  return (
+    <div className="min-h-screen bg-background pb-20">
+      <header className="sticky top-0 bg-background/95 backdrop-blur-sm border-b border-border z-40">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center gap-4">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/")}>
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <h1 className="text-xl font-bold">Admin Panel</h1>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Pending Plan Approvals</CardTitle>
+            <CardDescription>
+              Verify UTR numbers and approve/reject plan generation requests
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <p className="text-center text-muted-foreground py-8">Loading...</p>
+            ) : plans.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No pending approvals</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>User</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Plan Details</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>UTR Number</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {plans.map((plan) => (
+                      <TableRow key={plan.id}>
+                        <TableCell className="font-medium">
+                          {plan.profiles?.full_name || "Unknown"}
+                        </TableCell>
+                        <TableCell>{plan.profiles?.phone || "N/A"}</TableCell>
+                        <TableCell>
+                          {plan.bhk} BHK • {plan.sqft} sqft • {plan.facing}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={plan.plan_type === "3d" ? "default" : "secondary"}>
+                            {plan.plan_type === "3d" ? "3D" : "2D"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>₹{plan.amount}</TableCell>
+                        <TableCell className="font-mono text-sm">
+                          {plan.utr_number || "Not provided"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{plan.payment_status}</Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {new Date(plan.created_at).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell className="text-right space-x-2">
+                          <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() => handleApprove(plan.id)}
+                            className="gap-1"
+                          >
+                            <Check className="h-4 w-4" />
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => handleReject(plan.id)}
+                            className="gap-1"
+                          >
+                            <X className="h-4 w-4" />
+                            Reject
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </main>
+
+      <NavigationBar />
+    </div>
+  );
+};
+
+export default Admin;
