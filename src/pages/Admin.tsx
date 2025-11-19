@@ -30,7 +30,8 @@ type ArchitectPlan = {
 const Admin = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [plans, setPlans] = useState<ArchitectPlan[]>([]);
+  const [plansWithUtr, setPlansWithUtr] = useState<ArchitectPlan[]>([]);
+  const [plansWithoutUtr, setPlansWithoutUtr] = useState<ArchitectPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -83,11 +84,17 @@ const Admin = () => {
             phone
           )
         `)
-        .in("payment_status", ["processing"])
+        .in("payment_status", ["pending", "processing"])
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setPlans(data || []);
+      
+      // Split plans into two categories
+      const withUtr = (data || []).filter(plan => plan.payment_status === "processing" && plan.utr_number);
+      const withoutUtr = (data || []).filter(plan => plan.payment_status === "pending" && !plan.utr_number);
+      
+      setPlansWithUtr(withUtr);
+      setPlansWithoutUtr(withoutUtr);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -114,7 +121,7 @@ const Admin = () => {
       });
 
       // Trigger plan generation
-      const plan = plans.find(p => p.id === planId);
+      const plan = [...plansWithUtr, ...plansWithoutUtr].find(p => p.id === planId);
       if (plan) {
         const { error: genError } = await supabase.functions.invoke("generate-house-plan", {
           body: {
@@ -185,19 +192,20 @@ const Admin = () => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-6">
+      <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        {/* UTR Submitted - Ready for Approval */}
         <Card>
           <CardHeader>
-            <CardTitle>Pending Plan Approvals</CardTitle>
+            <CardTitle>UTR Submitted - Pending Approval</CardTitle>
             <CardDescription>
-              Verify UTR numbers and approve/reject plan generation requests
+              Review and approve payment verification for plan generation requests
             </CardDescription>
           </CardHeader>
           <CardContent>
             {loading ? (
               <p className="text-center text-muted-foreground py-8">Loading...</p>
-            ) : plans.length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">No pending approvals</p>
+            ) : plansWithUtr.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No requests with UTR submitted</p>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
@@ -215,7 +223,7 @@ const Admin = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {plans.map((plan) => (
+                    {plansWithUtr.map((plan) => (
                       <TableRow key={plan.id}>
                         <TableCell className="font-medium">
                           {plan.profiles?.full_name || "Unknown"}
@@ -258,6 +266,64 @@ const Admin = () => {
                             <X className="h-4 w-4" />
                             Reject
                           </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Pending Payment/UTR Submission */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Awaiting UTR Submission</CardTitle>
+            <CardDescription>
+              Users who created requests but haven't submitted UTR numbers yet
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <p className="text-center text-muted-foreground py-8">Loading...</p>
+            ) : plansWithoutUtr.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No pending UTR submissions</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>User</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Plan Details</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Created</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {plansWithoutUtr.map((plan) => (
+                      <TableRow key={plan.id}>
+                        <TableCell className="font-medium">
+                          {plan.profiles?.full_name || "Unknown"}
+                        </TableCell>
+                        <TableCell>{plan.profiles?.phone || "N/A"}</TableCell>
+                        <TableCell>
+                          {plan.bhk} BHK • {plan.sqft} sqft • {plan.facing}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={plan.plan_type === "3d" ? "default" : "secondary"}>
+                            {plan.plan_type === "3d" ? "3D" : "2D"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>₹{plan.amount}</TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">Awaiting UTR</Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {new Date(plan.created_at).toLocaleString()}
                         </TableCell>
                       </TableRow>
                     ))}
