@@ -44,7 +44,7 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
 
     console.log("Generating house plan image with prompt:", imagePrompt);
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${LOVABLE_API_KEY}`,
@@ -52,9 +52,13 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
       },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash-image",
-        prompt: imagePrompt,
-        n: 1,
-        size: "1024x1024",
+        messages: [
+          {
+            role: "user",
+            content: imagePrompt
+          }
+        ],
+        modalities: ["image", "text"]
       }),
     });
 
@@ -77,10 +81,15 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
     const data = await response.json();
     console.log("AI response data:", data);
     
-    const imageUrl = data.data?.[0]?.url;
+    // Extract image from the correct path in the response
+    const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    
     if (!imageUrl) {
+      console.error("No image found in response. Full response:", JSON.stringify(data, null, 2));
       throw new Error("No image URL in response");
     }
+
+    console.log("Successfully extracted image URL");
 
     // Update the architect_plans table with the generated plan
     const { error: updateError } = await supabaseClient
