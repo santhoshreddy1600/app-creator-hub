@@ -57,43 +57,86 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
-    console.log("Twilio credentials found, attempting to send SMS...");
+    console.log("Twilio credentials found, attempting to send via SMS and WhatsApp...");
 
-    // Send SMS via Twilio
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Messages.json`;
     const authHeader = btoa(`${twilioAccountSid}:${twilioAuthToken}`);
+    const messageBody = `Your Archit Plan verification code is: ${otp}. Valid for 10 minutes.`;
 
-    const twilioResponse = await fetch(twilioUrl, {
-      method: "POST",
-      headers: {
-        "Authorization": `Basic ${authHeader}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: phone,
-        From: twilioPhoneNumber,
-        Body: `Your verification code is: ${otp}. Valid for 10 minutes.`,
-      }),
-    });
-
-    if (!twilioResponse.ok) {
-      const errorText = await twilioResponse.text();
-      console.error("Twilio API error status:", twilioResponse.status);
-      console.error("Twilio API error response:", errorText);
-      
-      let errorMessage = "Failed to send SMS";
+    // Send via both SMS and WhatsApp for better delivery
+    const sendSMS = async () => {
       try {
-        const errorJson = JSON.parse(errorText);
-        errorMessage = errorJson.message || errorMessage;
-        console.error("Twilio error details:", errorJson);
-      } catch {
-        console.error("Could not parse Twilio error as JSON");
+        const response = await fetch(twilioUrl, {
+          method: "POST",
+          headers: {
+            "Authorization": `Basic ${authHeader}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            To: phone,
+            From: twilioPhoneNumber,
+            Body: messageBody,
+          }),
+        });
+
+        if (response.ok) {
+          console.log("✓ SMS sent successfully");
+          return { success: true, channel: 'SMS' };
+        } else {
+          const errorText = await response.text();
+          console.error("✗ SMS failed:", response.status, errorText);
+          return { success: false, channel: 'SMS', error: errorText };
+        }
+      } catch (error: any) {
+        console.error("✗ SMS error:", error.message);
+        return { success: false, channel: 'SMS', error: error.message };
       }
-      
+    };
+
+    const sendWhatsApp = async () => {
+      try {
+        const response = await fetch(twilioUrl, {
+          method: "POST",
+          headers: {
+            "Authorization": `Basic ${authHeader}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            To: `whatsapp:${phone}`,
+            From: `whatsapp:${twilioPhoneNumber}`,
+            Body: messageBody,
+          }),
+        });
+
+        if (response.ok) {
+          console.log("✓ WhatsApp sent successfully");
+          return { success: true, channel: 'WhatsApp' };
+        } else {
+          const errorText = await response.text();
+          console.error("✗ WhatsApp failed:", response.status, errorText);
+          return { success: false, channel: 'WhatsApp', error: errorText };
+        }
+      } catch (error: any) {
+        console.error("✗ WhatsApp error:", error.message);
+        return { success: false, channel: 'WhatsApp', error: error.message };
+      }
+    };
+
+    // Send both in parallel
+    const [smsResult, whatsappResult] = await Promise.all([
+      sendSMS(),
+      sendWhatsApp()
+    ]);
+
+    // Check if at least one succeeded
+    const atLeastOneSuccess = smsResult.success || whatsappResult.success;
+    
+    if (!atLeastOneSuccess) {
+      console.error("Both SMS and WhatsApp failed");
       return new Response(
         JSON.stringify({ 
-          error: errorMessage,
-          details: "Check Twilio credentials and account status"
+          error: "Failed to send OTP via SMS and WhatsApp",
+          details: "Please check your Twilio account settings and WhatsApp configuration"
         }),
         {
           status: 500,
@@ -102,7 +145,12 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
-    console.log("SMS sent successfully via Twilio");
+    const successChannels = [
+      smsResult.success && 'SMS',
+      whatsappResult.success && 'WhatsApp'
+    ].filter(Boolean).join(' and ');
+    
+    console.log(`OTP sent successfully via: ${successChannels}`);
 
     // Store OTP in database
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -138,8 +186,12 @@ const handler = async (req: Request): Promise<Response> => {
 
     return new Response(
       JSON.stringify({ 
-        success: true, 
-        message: "OTP sent successfully" 
+        success: true,
+        message: `OTP sent via ${successChannels}`,
+        channels: {
+          sms: smsResult.success,
+          whatsapp: whatsappResult.success
+        }
       }),
       {
         status: 200,
