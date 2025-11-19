@@ -24,19 +24,38 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
-    // Generate house plan image using AI - single floor only
-    const floorDescription = 'This is a single-floor (ground floor) house.';
+    // Generate two images: floor plan and exterior view
+    const floorDescription = floors === 1 
+      ? 'This is a single-floor (ground floor) house.' 
+      : `This is a ${floors}-floor building (G+${floors-1} configuration).`;
     
-    let imagePrompt = '';
-    
-    if (planType === '3d') {
-      // 3D rendering prompt
-      imagePrompt = `Create a stunning photorealistic 3D architectural rendering for a ${bhk} BHK house with ${sqft} square feet total area, facing ${facing}. ${floorDescription}
+    // Generate floor plan image
+    const floorPlanPrompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet per floor, ${floors} floor(s), facing ${facing}. ${floorDescription}
 
-Requirements for 3D Visualization:
-- Photorealistic exterior 3D rendering with high-quality textures
+Requirements:
+- Professional architectural floor plan view from above
+- Show floor plan for ${floors === 1 ? 'ground floor' : 'each floor with labels (Ground, First, Second, etc.)'}
+- Clear room labels with dimensions in feet
+- All rooms: living room, bedrooms (${bhk}), kitchen, bathrooms, balconies
+- Vastu-compliant layout for ${facing} facing entrance
+- Include furniture placement suggestions
+- MUST show directional compass with clear labels: N (North), NE (Northeast), E (East), SE (Southeast), S (South), SW (Southwest), W (West), NW (Northwest)
+- Modern architectural drawing style with clean lines
+- Wall thickness visible, door and window placements marked
+- Scale notation
+- ${floors > 1 ? `Staircase location clearly marked on all floors` : ''}
+- Total area per floor: ${sqft} sq ft
+- Proper ventilation and lighting indicators
+
+Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
+
+    // Generate exterior view image
+    const exteriorPrompt = `Create a stunning photorealistic architectural exterior view for a ${bhk} BHK house with ${sqft} square feet per floor, ${floors} floor(s), facing ${facing}. ${floorDescription}
+
+Requirements for Exterior Visualization:
+- Photorealistic exterior rendering with high-quality textures
 - Show the building from an attractive angle (preferably 45-degree front view)
-- Single-story house design
+- ${floors}-story house design clearly visible
 - Modern contemporary architectural style with clean lines
 - Include realistic materials: walls (painted/textured), roof (tiles/concrete), windows (glass with frames), doors
 - Proper lighting and shadows (daytime scene with natural lighting)
@@ -46,35 +65,16 @@ Requirements for 3D Visualization:
 - Include balconies for ${bhk} BHK layout
 - Realistic colors: earth tones, whites, grays with accent colors
 - High detail on architectural elements: columns, railings, window frames
-- Ground floor elevation clearly visible
+- ${floors > 1 ? `Show all ${floors} floors with clear floor separation` : 'Ground floor elevation clearly visible'}
 - Show depth and dimension with proper perspective
 - Add some context: sky, trees, ground textures
 
-Style: Photorealistic 3D architectural visualization, modern design, professional quality rendering, natural daylight, clean and attractive exterior view.`;
-    } else {
-      // 2D floor plan prompt
-      imagePrompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet total area, facing ${facing}. ${floorDescription}
+Style: Photorealistic architectural visualization, modern design, professional quality rendering, natural daylight, clean and attractive exterior view.`;
 
-Requirements:
-- Professional architectural floor plan view from above
-- Single ground floor plan
-- Clear room labels with dimensions in feet
-- All rooms: living room, bedrooms (${bhk}), kitchen, bathrooms, balconies
-- Vastu-compliant layout for ${facing} facing entrance
-- Include furniture placement suggestions
-- MUST show directional compass with clear labels: N (North), NE (Northeast), E (East), SE (Southeast), S (South), SW (Southwest), W (West), NW (Northwest)
-- Modern architectural drawing style with clean lines
-- Wall thickness visible, door and window placements marked
-- Scale notation
-- Total area: ${sqft} sq ft
-- Proper ventilation and lighting indicators
+    console.log("Generating floor plan image...");
 
-Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
-    }
-
-    console.log("Generating house plan image with prompt:", imagePrompt);
-
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    // Generate floor plan
+    const floorPlanResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${LOVABLE_API_KEY}`,
@@ -85,75 +85,110 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
         messages: [
           {
             role: "user",
-            content: imagePrompt
+            content: floorPlanPrompt
           }
         ],
         modalities: ["image", "text"]
       }),
     });
 
-    if (!response.ok) {
-      if (response.status === 429) {
+    console.log("Generating exterior view image...");
+
+    // Generate exterior view
+    const exteriorResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-2.5-flash-image",
+        messages: [
+          {
+            role: "user",
+            content: exteriorPrompt
+          }
+        ],
+        modalities: ["image", "text"]
+      }),
+    });
+
+    // Check both responses
+    if (!floorPlanResponse.ok) {
+      if (floorPlanResponse.status === 429) {
         return new Response(
           JSON.stringify({ error: "Rate limits exceeded, please try again later." }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      if (response.status === 402) {
+      if (floorPlanResponse.status === 402) {
         return new Response(
           JSON.stringify({ error: "Payment required, please add funds to your Lovable AI workspace." }),
           { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      throw new Error("AI gateway error");
+      const errorText = await floorPlanResponse.text();
+      console.error("Floor plan AI error:", floorPlanResponse.status, errorText);
+      throw new Error(`Floor plan AI error: ${floorPlanResponse.status}`);
     }
 
-    const data = await response.json();
-    console.log("AI response data:", data);
-    
-    // Extract image from the response - handle different response structures
-    let imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-    
-    // Try alternative response structure
-    if (!imageUrl) {
-      imageUrl = data.choices?.[0]?.images?.[0]?.image_url?.url;
-    }
-    
-    if (!imageUrl) {
-      // Check if AI returned text explanation instead of image
-      const textResponse = data.choices?.[0]?.message?.content || data.choices?.[0]?.text;
-      
-      if (textResponse) {
-        console.error("AI could not generate image. Reason:", textResponse);
-        throw new Error(`Unable to generate plan: ${textResponse.slice(0, 200)}`);
+    if (!exteriorResponse.ok) {
+      if (exteriorResponse.status === 429) {
+        return new Response(
+          JSON.stringify({ error: "Rate limits exceeded, please try again later." }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
-      
-      console.error("No image found in response. Full response:", JSON.stringify(data, null, 2));
-      throw new Error("No image was generated. Please check your input parameters.");
+      if (exteriorResponse.status === 402) {
+        return new Response(
+          JSON.stringify({ error: "Payment required, please add funds to your Lovable AI workspace." }),
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      const errorText = await exteriorResponse.text();
+      console.error("Exterior view AI error:", exteriorResponse.status, errorText);
+      throw new Error(`Exterior view AI error: ${exteriorResponse.status}`);
     }
 
-    console.log("Successfully extracted image URL");
+    const floorPlanData = await floorPlanResponse.json();
+    const exteriorData = await exteriorResponse.json();
+    console.log("Both AI responses received");
 
-    // Update the architect_plans table with the generated plan
+    const floorPlanImage = floorPlanData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    const exteriorImage = exteriorData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    
+    if (!floorPlanImage || !exteriorImage) {
+      throw new Error("No image data received from AI");
+    }
+
+    console.log("Both images generated successfully");
+
+    // Combine both images into a JSON object
+    const combinedImages = JSON.stringify({
+      floorPlan: floorPlanImage,
+      exterior: exteriorImage
+    });
+
+    // Update the plan record with both generated images
     const { error: updateError } = await supabaseClient
       .from('architect_plans')
       .update({ 
-        ai_generated_file: imageUrl,
-        payment_status: 'completed'
+        ai_generated_file: combinedImages,
       })
       .eq('id', planId);
 
     if (updateError) {
-      console.error("Database update error:", updateError);
+      console.error("Error updating plan:", updateError);
       throw updateError;
     }
 
-    console.log("Successfully generated and saved house plan for planId:", planId);
+    console.log("Plan updated successfully with both images");
 
     return new Response(
       JSON.stringify({ 
         success: true,
-        plan: imageUrl
+        floorPlanUrl: floorPlanImage,
+        exteriorUrl: exteriorImage
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
