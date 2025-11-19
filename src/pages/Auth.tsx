@@ -65,11 +65,23 @@ const Auth = () => {
     setLoading(true);
 
     try {
+      // Detect if input is email or phone
+      const isEmail = email.includes('@');
+      const isPhoneInput = /^\d{10}$/.test(email.replace(/\D/g, ''));
+      
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
+        let authPayload: any = { password };
+        
+        if (isEmail) {
+          authPayload.email = email;
+        } else if (isPhoneInput) {
+          // Format phone with +91 country code
+          authPayload.phone = `+91${email.replace(/\D/g, '')}`;
+        } else {
+          throw new Error("Please enter a valid email or 10-digit mobile number");
+        }
+
+        const { error } = await supabase.auth.signInWithPassword(authPayload);
 
         if (error) throw error;
 
@@ -228,7 +240,7 @@ const Auth = () => {
         <CardContent>
           <Tabs defaultValue="email" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="email">Email</TabsTrigger>
+              <TabsTrigger value="email">Email/Phone</TabsTrigger>
               <TabsTrigger value="otp">Phone OTP</TabsTrigger>
             </TabsList>
             
@@ -260,11 +272,11 @@ const Auth = () => {
                   </>
                 )}
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
+                  <Label htmlFor="email">Email or Phone</Label>
                   <Input
                     id="email"
-                    type="email"
-                    placeholder="Enter your email"
+                    type="text"
+                    placeholder="your@email.com or 10-digit mobile"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
