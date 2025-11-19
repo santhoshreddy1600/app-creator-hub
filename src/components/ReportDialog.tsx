@@ -64,8 +64,19 @@ export const ReportDialog = ({ propertyId }: ReportDialogProps) => {
         throw error;
       }
 
-      // Increment report count
-      await supabase.rpc("increment_report_count", { property_id: propertyId });
+      // Increment report count on the property
+      const { data: property } = await supabase
+        .from("properties")
+        .select("reported_count")
+        .eq("id", propertyId)
+        .single();
+
+      if (property) {
+        await supabase
+          .from("properties")
+          .update({ reported_count: (property.reported_count || 0) + 1 })
+          .eq("id", propertyId);
+      }
 
       toast({
         title: "Report submitted",
