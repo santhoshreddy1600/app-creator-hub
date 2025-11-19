@@ -18,6 +18,7 @@ const Architect = () => {
   const [sqft, setSqft] = useState("");
   const [bhk, setBhk] = useState("");
   const [facing, setFacing] = useState("");
+  const [floors, setFloors] = useState("1");
   const [showPayment, setShowPayment] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState("");
@@ -42,7 +43,7 @@ const Architect = () => {
   }, [navigate, toast]);
 
   const handleGeneratePlan = async () => {
-    if (!sqft || !bhk || !facing) {
+    if (!sqft || !bhk || !facing || !floors) {
       toast({
         variant: "destructive",
         title: "Missing information",
@@ -51,13 +52,14 @@ const Architect = () => {
       return;
     }
 
-    // Validate minimum square footage based on BHK
-    const minSqft = parseInt(bhk) * 300; // Minimum ~300 sq ft per bedroom
-    if (parseInt(sqft) < minSqft) {
+    // Validate minimum square footage based on BHK and floors
+    const minSqftPerFloor = parseInt(bhk) * 300; // Minimum ~300 sq ft per bedroom
+    const totalMinSqft = minSqftPerFloor * parseInt(floors);
+    if (parseInt(sqft) < totalMinSqft) {
       toast({
         variant: "destructive",
         title: "Invalid dimensions",
-        description: `A ${bhk} BHK house requires at least ${minSqft} square feet`,
+        description: `A ${bhk} BHK house with ${floors} floor(s) requires at least ${totalMinSqft} square feet total`,
       });
       return;
     }
@@ -74,6 +76,7 @@ const Architect = () => {
           sqft: parseInt(sqft),
           bhk: parseInt(bhk),
           facing,
+          floors: parseInt(floors),
           payment_status: "pending",
         })
         .select()
@@ -225,6 +228,22 @@ const Architect = () => {
               </Select>
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="floors">Number of Floors</Label>
+              <Select value={floors} onValueChange={setFloors}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select number of floors" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">Ground Floor (G)</SelectItem>
+                  <SelectItem value="2">Ground + 1st Floor (G+1)</SelectItem>
+                  <SelectItem value="3">Ground + 2 Floors (G+2)</SelectItem>
+                  <SelectItem value="4">Ground + 3 Floors (G+3)</SelectItem>
+                  <SelectItem value="5">Ground + 4 Floors (G+4)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="pt-4 border-t">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-sm text-muted-foreground">Plan Cost</span>
@@ -245,7 +264,7 @@ const Architect = () => {
               <div className="pt-4 border-t space-y-4">
                 <h3 className="font-semibold">Your Generated Plan:</h3>
                 <p className="text-sm text-muted-foreground">
-                  {bhk} BHK • {sqft} sq ft • {facing} Facing
+                  {bhk} BHK • {sqft} sq ft • {facing} Facing • {floors} Floor{parseInt(floors) > 1 ? 's' : ''}
                 </p>
                 <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden">
                   <img 

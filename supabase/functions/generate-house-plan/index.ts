@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { planId, sqft, bhk, facing } = await req.json();
+    const { planId, sqft, bhk, facing, floors } = await req.json();
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
@@ -25,10 +25,15 @@ serve(async (req) => {
     );
 
     // Generate house plan image using AI
-    const imagePrompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet, facing ${facing}.
+    const floorDescription = floors > 1 
+      ? `This is a ${floors}-floor building. Create separate floor plans for each floor (Ground floor, 1st floor${floors > 2 ? `, and floors up to ${floors}` : ''}).` 
+      : 'This is a single-floor (ground floor) house.';
+    
+    const imagePrompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet total area, facing ${facing}. ${floorDescription}
 
 Requirements:
 - Professional architectural floor plan view from above
+- ${floors > 1 ? `Show ALL ${floors} floors as separate plans clearly labeled (Ground Floor, 1st Floor, etc.)` : 'Single ground floor plan'}
 - Clear room labels with dimensions in feet
 - All rooms: living room, bedrooms (${bhk}), kitchen, bathrooms, balconies
 - Vastu-compliant layout for ${facing} facing entrance
@@ -37,8 +42,9 @@ Requirements:
 - Modern architectural drawing style with clean lines
 - Wall thickness visible, door and window placements marked
 - Scale notation
-- Total area: ${sqft} sq ft labeled
+- Total area per floor: ${Math.floor(parseInt(sqft) / floors)} sq ft per floor (${sqft} sq ft total)
 - Proper ventilation and lighting indicators
+${floors > 1 ? `- Show staircase location on each floor plan\n- Indicate vertical alignment between floors` : ''}
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
 
