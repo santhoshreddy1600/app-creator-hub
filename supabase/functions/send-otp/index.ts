@@ -41,15 +41,23 @@ const handler = async (req: Request): Promise<Response> => {
     const twilioPhoneNumber = Deno.env.get("TWILIO_PHONE_NUMBER");
 
     if (!twilioAccountSid || !twilioAuthToken || !twilioPhoneNumber) {
-      console.error("Missing Twilio credentials");
+      console.error("Missing Twilio credentials:", {
+        hasAccountSid: !!twilioAccountSid,
+        hasAuthToken: !!twilioAuthToken,
+        hasPhoneNumber: !!twilioPhoneNumber
+      });
       return new Response(
-        JSON.stringify({ error: "SMS service not configured" }),
+        JSON.stringify({ 
+          error: "SMS service not configured properly. Please check Twilio credentials." 
+        }),
         {
           status: 500,
           headers: { "Content-Type": "application/json", ...corsHeaders },
         }
       );
     }
+
+    console.log("Twilio credentials found, attempting to send SMS...");
 
     // Send SMS via Twilio
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Messages.json`;
@@ -69,10 +77,24 @@ const handler = async (req: Request): Promise<Response> => {
     });
 
     if (!twilioResponse.ok) {
-      const error = await twilioResponse.text();
-      console.error("Twilio API error:", error);
+      const errorText = await twilioResponse.text();
+      console.error("Twilio API error status:", twilioResponse.status);
+      console.error("Twilio API error response:", errorText);
+      
+      let errorMessage = "Failed to send SMS";
+      try {
+        const errorJson = JSON.parse(errorText);
+        errorMessage = errorJson.message || errorMessage;
+        console.error("Twilio error details:", errorJson);
+      } catch {
+        console.error("Could not parse Twilio error as JSON");
+      }
+      
       return new Response(
-        JSON.stringify({ error: "Failed to send SMS" }),
+        JSON.stringify({ 
+          error: errorMessage,
+          details: "Check Twilio credentials and account status"
+        }),
         {
           status: 500,
           headers: { "Content-Type": "application/json", ...corsHeaders },
