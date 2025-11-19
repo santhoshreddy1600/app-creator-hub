@@ -19,6 +19,7 @@ const Architect = () => {
   const [sqft, setSqft] = useState("");
   const [bhk, setBhk] = useState("");
   const [facing, setFacing] = useState("");
+  const [floors, setFloors] = useState("1");
   const [showPayment, setShowPayment] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState("");
@@ -45,7 +46,7 @@ const Architect = () => {
   }, [navigate, toast]);
 
   const handleGeneratePlan = async (type: "2d" | "3d") => {
-    if (!sqft || !bhk || !facing) {
+    if (!sqft || !bhk || !facing || !floors) {
       toast({
         variant: "destructive",
         title: "Missing information",
@@ -81,7 +82,7 @@ const Architect = () => {
           sqft: parseInt(sqft),
           bhk: parseInt(bhk),
           facing,
-          floors: 1,
+          floors: parseInt(floors),
           payment_status: "pending",
           plan_type: type,
           amount,
@@ -226,6 +227,21 @@ const Architect = () => {
               </Select>
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="floors">Number of Floors</Label>
+              <Select value={floors} onValueChange={setFloors}>
+                <SelectTrigger id="floors">
+                  <SelectValue placeholder="Select number of floors" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">1 Floor (Ground)</SelectItem>
+                  <SelectItem value="2">2 Floors (G+1)</SelectItem>
+                  <SelectItem value="3">3 Floors (G+2)</SelectItem>
+                  <SelectItem value="4">4 Floors (G+3)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="pt-4 border-t space-y-4">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -263,39 +279,93 @@ const Architect = () => {
 
             {generatedPlan && (
               <div className="pt-4 border-t space-y-4">
-                <h3 className="font-semibold">Your Generated Plan:</h3>
+                <h3 className="font-semibold">Your Generated Plans:</h3>
                 <p className="text-sm text-muted-foreground">
-                  {bhk} BHK • {sqft} sq ft • {facing} Facing
+                  {bhk} BHK • {sqft} sq ft per floor • {floors} floor(s) • {facing} Facing
                 </p>
-                <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden">
-                  <img 
-                    src={generatedPlan} 
-                    alt="Generated house plan with directional indicators"
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <Button 
-                    onClick={() => {
-                      const a = document.createElement('a');
-                      a.href = generatedPlan;
-                      a.download = `house-plan-${bhk}BHK-${sqft}sqft-${facing}.png`;
-                      a.click();
-                    }}
-                    className="flex-1 gap-2"
-                    variant="outline"
-                  >
-                    <Download className="h-4 w-4" />
-                    Download
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => window.open(generatedPlan, '_blank')}
-                    className="flex-1"
-                  >
-                    View Full Size
-                  </Button>
-                </div>
+                {(() => {
+                  try {
+                    const images = JSON.parse(generatedPlan);
+                    return (
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <h4 className="text-sm font-medium">Floor Plan</h4>
+                          <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden">
+                            <img 
+                              src={images.floorPlan} 
+                              alt="Floor plan"
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <h4 className="text-sm font-medium">Exterior View</h4>
+                          <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden">
+                            <img 
+                              src={images.exterior} 
+                              alt="Exterior view"
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button 
+                            onClick={() => {
+                              const a = document.createElement('a');
+                              a.href = images.floorPlan;
+                              a.download = `floor-plan-${bhk}BHK-${sqft}sqft.png`;
+                              a.click();
+                            }}
+                            className="flex-1 gap-2"
+                            variant="outline"
+                          >
+                            <Download className="h-4 w-4" />
+                            Floor Plan
+                          </Button>
+                          <Button 
+                            onClick={() => {
+                              const a = document.createElement('a');
+                              a.href = images.exterior;
+                              a.download = `exterior-${bhk}BHK-${sqft}sqft.png`;
+                              a.click();
+                            }}
+                            className="flex-1 gap-2"
+                            variant="outline"
+                          >
+                            <Download className="h-4 w-4" />
+                            Exterior
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  } catch {
+                    // Fallback for old single image format
+                    return (
+                      <>
+                        <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden">
+                          <img 
+                            src={generatedPlan} 
+                            alt="Generated house plan"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <Button 
+                          onClick={() => {
+                            const a = document.createElement('a');
+                            a.href = generatedPlan;
+                            a.download = `house-plan-${bhk}BHK-${sqft}sqft.png`;
+                            a.click();
+                          }}
+                          className="w-full gap-2"
+                          variant="outline"
+                        >
+                          <Download className="h-4 w-4" />
+                          Download
+                        </Button>
+                      </>
+                    );
+                  }
+                })()}
               </div>
             )}
           </CardContent>
