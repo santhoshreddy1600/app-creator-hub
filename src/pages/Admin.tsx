@@ -209,6 +209,7 @@ const Admin = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="w-12">S.No</TableHead>
                       <TableHead>User</TableHead>
                       <TableHead>Phone</TableHead>
                       <TableHead>Plan Details</TableHead>
@@ -221,8 +222,11 @@ const Admin = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {plansWithUtr.map((plan) => (
+                    {plansWithUtr.map((plan, index) => (
                       <TableRow key={plan.id}>
+                        <TableCell className="font-medium text-muted-foreground">
+                          {index + 1}
+                        </TableCell>
                         <TableCell className="font-medium">
                           {plan.profiles?.full_name || "Unknown"}
                         </TableCell>
@@ -236,8 +240,10 @@ const Admin = () => {
                           </Badge>
                         </TableCell>
                         <TableCell>₹{plan.amount}</TableCell>
-                        <TableCell className="font-mono text-sm">
-                          {plan.utr_number || "Not provided"}
+                        <TableCell>
+                          <code className="text-xs bg-muted px-2 py-1 rounded font-mono">
+                            {plan.utr_number || "N/A"}
+                          </code>
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline">{plan.payment_status}</Badge>
@@ -292,6 +298,7 @@ const Admin = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="w-12">S.No</TableHead>
                       <TableHead>User</TableHead>
                       <TableHead>Phone</TableHead>
                       <TableHead>Plan Details</TableHead>
@@ -303,8 +310,11 @@ const Admin = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {plansWithoutUtr.map((plan) => (
+                    {plansWithoutUtr.map((plan, index) => (
                       <TableRow key={plan.id}>
+                        <TableCell className="font-medium text-muted-foreground">
+                          {index + 1}
+                        </TableCell>
                         <TableCell className="font-medium">
                           {plan.profiles?.full_name || "Unknown"}
                         </TableCell>
