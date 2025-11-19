@@ -22,6 +22,7 @@ const Auth = () => {
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
+  const [resendCountdown, setResendCountdown] = useState(0);
   
   const formatPhoneNumber = (value: string) => {
     // Remove all non-digits
@@ -48,6 +49,16 @@ const Auth = () => {
 
     return () => subscription.unsubscribe();
   }, [navigate]);
+
+  // Countdown timer effect
+  useEffect(() => {
+    if (resendCountdown > 0) {
+      const timer = setTimeout(() => {
+        setResendCountdown(resendCountdown - 1);
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendCountdown]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,8 +112,8 @@ const Auth = () => {
     }
   };
 
-  const handleSendOTP = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendOTP = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setOtpLoading(true);
 
     try {
@@ -122,6 +133,7 @@ const Auth = () => {
       if (data?.error) throw new Error(data.error);
 
       setOtpSent(true);
+      setResendCountdown(60); // Start 60 second countdown
       toast({
         title: "OTP Sent!",
         description: "Check your phone for the verification code.",
@@ -135,6 +147,11 @@ const Auth = () => {
     } finally {
       setOtpLoading(false);
     }
+  };
+
+  const handleResendOTP = async () => {
+    setOtp(""); // Clear previous OTP input
+    await handleSendOTP();
   };
 
   const handleVerifyOTP = async (e: React.FormEvent) => {
@@ -337,17 +354,32 @@ const Auth = () => {
                   <Button type="submit" className="w-full" disabled={otpLoading}>
                     {otpLoading ? "Verifying..." : "Verify OTP"}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => {
-                      setOtpSent(false);
-                      setOtp("");
-                    }}
-                  >
-                    Change Phone Number
-                  </Button>
+                  
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={handleResendOTP}
+                      disabled={otpLoading || resendCountdown > 0}
+                    >
+                      {resendCountdown > 0 
+                        ? `Resend in ${resendCountdown}s` 
+                        : "Resend OTP"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        setOtpSent(false);
+                        setOtp("");
+                        setResendCountdown(0);
+                      }}
+                    >
+                      Change Number
+                    </Button>
+                  </div>
                 </form>
               )}
             </TabsContent>
