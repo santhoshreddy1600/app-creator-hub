@@ -73,6 +73,7 @@ export type Database = {
           id: string
           payment_id: string | null
           payment_status: string
+          plan_type: string
           sqft: number
           user_id: string
           utr_number: string | null
@@ -87,6 +88,7 @@ export type Database = {
           id?: string
           payment_id?: string | null
           payment_status: string
+          plan_type?: string
           sqft: number
           user_id: string
           utr_number?: string | null
@@ -101,6 +103,7 @@ export type Database = {
           id?: string
           payment_id?: string | null
           payment_status?: string
+          plan_type?: string
           sqft?: number
           user_id?: string
           utr_number?: string | null

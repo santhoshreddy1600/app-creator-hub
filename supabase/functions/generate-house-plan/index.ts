@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { planId, sqft, bhk, facing, floors } = await req.json();
+    const { planId, sqft, bhk, facing, floors, planType } = await req.json();
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
@@ -29,7 +29,33 @@ serve(async (req) => {
       ? `This is a ${floors}-floor building. Create separate floor plans for each floor (Ground floor, 1st floor${floors > 2 ? `, and floors up to ${floors}` : ''}).` 
       : 'This is a single-floor (ground floor) house.';
     
-    const imagePrompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet total area, facing ${facing}. ${floorDescription}
+    let imagePrompt = '';
+    
+    if (planType === '3d') {
+      // 3D rendering prompt
+      imagePrompt = `Create a stunning photorealistic 3D architectural rendering for a ${bhk} BHK house with ${sqft} square feet total area, facing ${facing}. ${floorDescription}
+
+Requirements for 3D Visualization:
+- Photorealistic exterior 3D rendering with high-quality textures
+- Show the building from an attractive angle (preferably 45-degree front view)
+- ${floors > 1 ? `Display all ${floors} floors clearly visible from outside` : 'Single-story house design'}
+- Modern contemporary architectural style with clean lines
+- Include realistic materials: walls (painted/textured), roof (tiles/concrete), windows (glass with frames), doors
+- Proper lighting and shadows (daytime scene with natural lighting)
+- Landscaping elements: small garden, pathway, boundary wall
+- ${facing} facing main entrance prominently visible
+- Vastu-compliant design principles
+- Include balconies for ${bhk} BHK layout
+- Realistic colors: earth tones, whites, grays with accent colors
+- High detail on architectural elements: columns, railings, window frames
+- Ground floor elevation clearly visible
+- Show depth and dimension with proper perspective
+- Add some context: sky, trees, ground textures
+
+Style: Photorealistic 3D architectural visualization, modern design, professional quality rendering, natural daylight, clean and attractive exterior view.`;
+    } else {
+      // 2D floor plan prompt
+      imagePrompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet total area, facing ${facing}. ${floorDescription}
 
 Requirements:
 - Professional architectural floor plan view from above
@@ -47,6 +73,7 @@ Requirements:
 ${floors > 1 ? `- Show staircase location on each floor plan\n- Indicate vertical alignment between floors` : ''}
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
+    }
 
     console.log("Generating house plan image with prompt:", imagePrompt);
 
