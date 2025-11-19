@@ -131,47 +131,49 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log("OTP verified successfully");
 
-    // Create or get existing user
-    let userId: string;
-    let userPhone: string = phone;
+    // Check if user already exists first
+    const { data: { users }, error: listError } = await supabase.auth.admin.listUsers();
     
-    // Try to create a new user
-    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-      phone,
-      phone_confirm: true,
-      user_metadata: { phone }
-    });
+    if (listError) {
+      console.error("Failed to list users:", listError);
+      return new Response(
+        JSON.stringify({ error: "Failed to retrieve user data" }),
+        {
+          status: 500,
+          headers: { "Content-Type": "application/json", ...corsHeaders },
+        }
+      );
+    }
 
-    if (authError) {
-      // User might already exist, try to find them
-      const { data: { users }, error: listError } = await supabase.auth.admin.listUsers();
-      
-      if (listError) {
-        console.error("Failed to list users:", listError);
-        return new Response(
-          JSON.stringify({ error: "Authentication failed" }),
-          {
-            status: 500,
-            headers: { "Content-Type": "application/json", ...corsHeaders },
-          }
-        );
-      }
-
-      const existingUser = users.find(u => u.phone === phone);
-      if (!existingUser) {
-        console.error("User not found after creation failed");
-        return new Response(
-          JSON.stringify({ error: "User creation failed" }),
-          {
-            status: 500,
-            headers: { "Content-Type": "application/json", ...corsHeaders },
-          }
-        );
-      }
-      
+    // Find existing user by phone
+    let userId: string;
+    const existingUser = users.find(u => u.phone === phone);
+    
+    if (existingUser) {
+      console.log("Found existing user:", existingUser.id);
       userId = existingUser.id;
     } else {
+      // Create new user if doesn't exist
+      console.log("Creating new user for phone:", phone);
+      const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+        phone,
+        phone_confirm: true,
+        user_metadata: { phone }
+      });
+
+      if (authError) {
+        console.error("Failed to create user:", authError);
+        return new Response(
+          JSON.stringify({ error: "User creation failed: " + authError.message }),
+          {
+            status: 500,
+            headers: { "Content-Type": "application/json", ...corsHeaders },
+          }
+        );
+      }
+      
       userId = authData.user.id;
+      console.log("Created new user:", userId);
     }
 
     // Generate access token for the user
@@ -186,7 +188,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (linkError) {
       console.error("Failed to generate auth link:", linkError);
       return new Response(
-        JSON.stringify({ error: "Session creation failed" }),
+        JSON.stringify({ error: "Session creation failed: " + linkError.message }),
         {
           status: 500,
           headers: { "Content-Type": "application/json", ...corsHeaders },
@@ -199,7 +201,7 @@ const handler = async (req: Request): Promise<Response> => {
     const access_token = url.searchParams.get('token');
     const refresh_token = url.searchParams.get('refresh_token');
 
-    // Insert or update profile
+    // Upsert profile (create or update)
     const { error: profileError } = await supabase
       .from('profiles')
       .upsert({
@@ -210,10 +212,12 @@ const handler = async (req: Request): Promise<Response> => {
       });
 
     if (profileError) {
-      console.error("Failed to create profile:", profileError);
+      console.error("Profile upsert failed:", profileError);
+      // Don't fail the whole request if profile creation fails
+      // The auth part is more important
     }
 
-    console.log("Session tokens generated successfully");
+    console.log("Session tokens generated successfully for user:", userId);
 
     return new Response(
       JSON.stringify({ 
