@@ -25,6 +25,8 @@ const Architect = () => {
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
   const [utrNumber, setUtrNumber] = useState("");
   const [showUtrInput, setShowUtrInput] = useState(false);
+  const [planType, setPlanType] = useState<"2d" | "3d">("2d");
+  const [currentAmount, setCurrentAmount] = useState(100);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -42,7 +44,7 @@ const Architect = () => {
     checkAuth();
   }, [navigate, toast]);
 
-  const handleGeneratePlan = async () => {
+  const handleGeneratePlan = async (type: "2d" | "3d") => {
     if (!sqft || !bhk || !facing || !floors) {
       toast({
         variant: "destructive",
@@ -64,6 +66,10 @@ const Architect = () => {
       return;
     }
 
+    const amount = type === "3d" ? 200 : 100;
+    setPlanType(type);
+    setCurrentAmount(amount);
+
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
@@ -78,6 +84,8 @@ const Architect = () => {
           facing,
           floors: parseInt(floors),
           payment_status: "pending",
+          plan_type: type,
+          amount,
         })
         .select()
         .single();
@@ -141,6 +149,8 @@ const Architect = () => {
           sqft: parseInt(sqft),
           bhk: parseInt(bhk),
           facing,
+          floors: parseInt(floors),
+          planType,
         },
       });
 
@@ -244,20 +254,39 @@ const Architect = () => {
               </Select>
             </div>
 
-            <div className="pt-4 border-t">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm text-muted-foreground">Plan Cost</span>
-                <span className="text-xl font-bold">₹100</span>
+            <div className="pt-4 border-t space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">2D Floor Plan</span>
+                  <span className="text-lg font-semibold">₹100</span>
+                </div>
+                <Button 
+                  className="w-full gap-2" 
+                  size="lg"
+                  onClick={() => handleGeneratePlan("2d")}
+                  disabled={generating}
+                  variant="outline"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  {generating ? "Generating..." : "Generate 2D Plan"}
+                </Button>
               </div>
-              <Button 
-                className="w-full gap-2" 
-                size="lg"
-                onClick={handleGeneratePlan}
-                disabled={generating}
-              >
-                <Sparkles className="h-4 w-4" />
-                {generating ? "Generating..." : "Generate Plan & Pay"}
-              </Button>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">3D Rendering</span>
+                  <span className="text-lg font-semibold">₹200</span>
+                </div>
+                <Button 
+                  className="w-full gap-2" 
+                  size="lg"
+                  onClick={() => handleGeneratePlan("3d")}
+                  disabled={generating}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  {generating ? "Generating..." : "Generate 3D Plan"}
+                </Button>
+              </div>
             </div>
 
             {generatedPlan && (
@@ -318,7 +347,8 @@ const Architect = () => {
             />
             <div className="text-center space-y-2">
               <p className="text-sm font-medium">UPI ID: santhoshreddy01600@okicici</p>
-              <p className="text-xs text-muted-foreground">Amount: ₹100</p>
+              <p className="text-xs text-muted-foreground">Amount: ₹{currentAmount}</p>
+              <p className="text-xs text-muted-foreground">Plan Type: {planType === "3d" ? "3D Rendering" : "2D Floor Plan"}</p>
             </div>
             <Button 
               className="w-full" 
