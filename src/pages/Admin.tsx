@@ -129,8 +129,6 @@ const Admin = () => {
             sqft: plan.sqft,
             bhk: plan.bhk,
             facing: plan.facing,
-            floors: plan.floors,
-            planType: plan.plan_type,
           },
         });
 
