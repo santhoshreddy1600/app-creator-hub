@@ -10,7 +10,8 @@ import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import paymentQR from "@/assets/payment-qr.jpeg";
+import paymentQR100 from "@/assets/payment-qr-100.jpeg";
+import paymentQR200 from "@/assets/payment-qr-200.jpeg";
 
 const Architect = () => {
   const navigate = useNavigate();
@@ -323,7 +324,7 @@ const Architect = () => {
           </DialogHeader>
           <div className="flex flex-col items-center space-y-4 py-4">
             <img 
-              src={paymentQR} 
+              src={planType === "3d" ? paymentQR200 : paymentQR100} 
               alt="Payment QR Code" 
               className="w-64 h-64 object-contain rounded-lg border"
             />
