@@ -2,7 +2,7 @@ import { NavigationBar } from "@/components/NavigationBar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { ArrowLeft, LogOut, Edit, Trash2, Home } from "lucide-react";
+import { ArrowLeft, LogOut, Edit, Trash2, Home, Shield } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -25,9 +25,11 @@ const Profile = () => {
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     fetchUserProperties();
+    checkAdminRole();
   }, []);
 
   const fetchUserProperties = async () => {
@@ -51,6 +53,26 @@ const Profile = () => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const checkAdminRole = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+
+      if (!error && data) {
+        setIsAdmin(true);
+      }
+    } catch (error) {
+      // Silently fail - user is not admin
     }
   };
 
@@ -174,6 +196,16 @@ const Profile = () => {
             <CardTitle>Account</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {isAdmin && (
+              <Button 
+                variant="outline" 
+                className="w-full gap-2"
+                onClick={() => navigate("/admin")}
+              >
+                <Shield className="h-4 w-4" />
+                Admin Panel
+              </Button>
+            )}
             <Button 
               variant="destructive" 
               className="w-full gap-2"

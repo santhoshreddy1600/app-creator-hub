@@ -123,52 +123,41 @@ const Architect = () => {
     setGenerating(true);
 
     toast({
-      title: "Generating your plan...",
-      description: "This will take about a minute. Please wait.",
+      title: "UTR submitted successfully",
+      description: "Your request is pending admin approval. You'll be notified once approved.",
     });
 
     try {
-      // Update UTR number for verification
+      // Update UTR number and mark as processing (waiting for admin approval)
       const { error: updateError } = await supabase
         .from("architect_plans")
         .update({ 
           utr_number: utrNumber,
-          payment_status: "processing" 
+          payment_status: "processing" // Admin will approve/reject this
         })
         .eq("id", currentPlanId);
 
       if (updateError) throw updateError;
 
-      // Wait for 1 minute as requested
-      await new Promise(resolve => setTimeout(resolve, 60000));
-
-      const { data, error } = await supabase.functions.invoke("generate-house-plan", {
-        body: {
-          planId: currentPlanId,
-          sqft: parseInt(sqft),
-          bhk: parseInt(bhk),
-          facing,
-          floors: 1,
-          planType,
-        },
-      });
-
-      if (error) throw error;
-
-      setGeneratedPlan(data.plan);
       toast({
-        title: "Plan generated!",
-        description: "Your custom house plan is ready.",
+        title: "Request submitted",
+        description: "Your plan will be generated after admin verification of payment.",
       });
+
+      // Reset form
+      setSqft("");
+      setBhk("");
+      setFacing("");
+      setCurrentPlanId(null);
+      setUtrNumber("");
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "Generation failed",
+        title: "Submission failed",
         description: error.message,
       });
     } finally {
       setGenerating(false);
-      setUtrNumber("");
     }
   };
 
