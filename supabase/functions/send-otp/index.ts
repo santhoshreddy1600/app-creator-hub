@@ -87,12 +87,11 @@ const handler = async (req: Request): Promise<Response> => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Delete old OTPs for this phone number
+    // Delete ALL old OTPs for this phone number (both verified and unverified)
     await supabase
       .from("otp_verifications")
       .delete()
-      .eq("phone", phone)
-      .eq("verified", false);
+      .eq("phone", phone);
 
     // Insert new OTP with 10-minute expiration
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
