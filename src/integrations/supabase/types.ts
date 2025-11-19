@@ -69,6 +69,7 @@ export type Database = {
           bhk: number
           created_at: string | null
           facing: string
+          floors: number
           id: string
           payment_id: string | null
           payment_status: string
@@ -82,6 +83,7 @@ export type Database = {
           bhk: number
           created_at?: string | null
           facing: string
+          floors?: number
           id?: string
           payment_id?: string | null
           payment_status: string
@@ -95,6 +97,7 @@ export type Database = {
           bhk?: number
           created_at?: string | null
           facing?: string
+          floors?: number
           id?: string
           payment_id?: string | null
           payment_status?: string
