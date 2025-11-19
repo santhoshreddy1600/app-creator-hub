@@ -160,23 +160,30 @@ const Auth = () => {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      toast({
-        title: "Success!",
-        description: "You've been logged in via SMS OTP.",
-      });
+      // Set the session with the returned tokens
+      if (data?.access_token && data?.refresh_token) {
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+        });
 
-      // Manually sign in the user after OTP verification
-      // Since we're using phone auth without Supabase's built-in flow
-      if (data?.user) {
-        // Refresh the session
-        await supabase.auth.refreshSession();
+        if (sessionError) throw sessionError;
+
+        toast({
+          title: "Success!",
+          description: "You've been logged in via OTP.",
+        });
+
+        // Navigate to home page
         navigate("/");
+      } else {
+        throw new Error("Failed to establish session");
       }
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message,
+        description: error.message || "Verification failed",
       });
     } finally {
       setOtpLoading(false);
