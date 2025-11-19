@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Heart, MapPin, Home, Maximize } from "lucide-react";
 import { useState } from "react";
+import { ReportDialog } from "./ReportDialog";
 
 interface PropertyCardProps {
   id: string;
@@ -93,7 +94,10 @@ export const PropertyCard = ({
         </div>
         <div className="flex items-center justify-between pt-2 border-t">
           <p className="text-xl font-bold text-primary">{formatPrice(price)}</p>
-          <Button size="sm">View Details</Button>
+          <div className="flex items-center gap-2">
+            <ReportDialog propertyId={id} />
+            <Button size="sm">View Details</Button>
+          </div>
         </div>
       </CardContent>
     </Card>
