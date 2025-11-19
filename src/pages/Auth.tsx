@@ -188,19 +188,21 @@ const Auth = () => {
 
         toast({
           title: "Success!",
-          description: "You've been logged in via OTP.",
+          description: "You've been logged in successfully.",
         });
 
-        // Navigate to home page
-        navigate("/");
+        // Wait a moment for session to propagate, then navigate
+        setTimeout(() => {
+          navigate("/");
+        }, 500);
       } else {
         throw new Error("Failed to establish session");
       }
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "Error",
-        description: error.message || "Verification failed",
+        title: "Verification Failed",
+        description: error.message || "Invalid OTP. Please try again.",
       });
     } finally {
       setOtpLoading(false);
