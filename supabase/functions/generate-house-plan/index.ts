@@ -81,12 +81,25 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
     const data = await response.json();
     console.log("AI response data:", data);
     
-    // Extract image from the correct path in the response
-    const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    // Extract image from the response - handle different response structures
+    let imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    
+    // Try alternative response structure
+    if (!imageUrl) {
+      imageUrl = data.choices?.[0]?.images?.[0]?.image_url?.url;
+    }
     
     if (!imageUrl) {
+      // Check if AI returned text explanation instead of image
+      const textResponse = data.choices?.[0]?.message?.content || data.choices?.[0]?.text;
+      
+      if (textResponse) {
+        console.error("AI could not generate image. Reason:", textResponse);
+        throw new Error(`Unable to generate plan: ${textResponse.slice(0, 200)}`);
+      }
+      
       console.error("No image found in response. Full response:", JSON.stringify(data, null, 2));
-      throw new Error("No image URL in response");
+      throw new Error("No image was generated. Please check your input parameters.");
     }
 
     console.log("Successfully extracted image URL");

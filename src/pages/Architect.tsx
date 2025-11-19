@@ -51,6 +51,17 @@ const Architect = () => {
       return;
     }
 
+    // Validate minimum square footage based on BHK
+    const minSqft = parseInt(bhk) * 300; // Minimum ~300 sq ft per bedroom
+    if (parseInt(sqft) < minSqft) {
+      toast({
+        variant: "destructive",
+        title: "Invalid dimensions",
+        description: `A ${bhk} BHK house requires at least ${minSqft} square feet`,
+      });
+      return;
+    }
+
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
