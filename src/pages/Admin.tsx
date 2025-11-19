@@ -301,6 +301,7 @@ const Admin = () => {
                       <TableHead>Amount</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Created</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -324,6 +325,26 @@ const Admin = () => {
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {new Date(plan.created_at).toLocaleString()}
+                        </TableCell>
+                        <TableCell className="text-right space-x-2">
+                          <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() => handleApprove(plan.id)}
+                            className="gap-1"
+                          >
+                            <Check className="h-4 w-4" />
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => handleReject(plan.id)}
+                            className="gap-1"
+                          >
+                            <X className="h-4 w-4" />
+                            Reject
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))}
