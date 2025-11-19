@@ -22,6 +22,8 @@ const Architect = () => {
   const [generating, setGenerating] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState("");
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
+  const [utrNumber, setUtrNumber] = useState("");
+  const [showUtrInput, setShowUtrInput] = useState(false);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -79,11 +81,25 @@ const Architect = () => {
     }
   };
 
-  const handlePaymentConfirmed = async () => {
+  const handlePaymentConfirmed = () => {
+    setShowPayment(false);
+    setShowUtrInput(true);
+  };
+
+  const handleUtrSubmit = async () => {
+    if (utrNumber.length !== 12 || !/^\d{12}$/.test(utrNumber)) {
+      toast({
+        variant: "destructive",
+        title: "Invalid UTR",
+        description: "Please enter a valid 12-digit UTR number",
+      });
+      return;
+    }
+
     if (!currentPlanId) return;
 
+    setShowUtrInput(false);
     setGenerating(true);
-    setShowPayment(false);
 
     toast({
       title: "Generating your plan...",
@@ -91,6 +107,14 @@ const Architect = () => {
     });
 
     try {
+      // Update payment_id with UTR
+      const { error: updateError } = await supabase
+        .from("architect_plans")
+        .update({ payment_id: utrNumber })
+        .eq("id", currentPlanId);
+
+      if (updateError) throw updateError;
+
       // Wait for 1 minute as requested
       await new Promise(resolve => setTimeout(resolve, 60000));
 
@@ -118,6 +142,7 @@ const Architect = () => {
       });
     } finally {
       setGenerating(false);
+      setUtrNumber("");
     }
   };
 
@@ -243,6 +268,7 @@ const Architect = () => {
         </Card>
       </main>
 
+      {/* Payment Dialog */}
       <Dialog open={showPayment} onOpenChange={setShowPayment}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -268,6 +294,44 @@ const Architect = () => {
               I've Completed Payment
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* UTR Input Dialog */}
+      <Dialog open={showUtrInput} onOpenChange={setShowUtrInput}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Enter UTR Number</DialogTitle>
+            <DialogDescription>
+              Please enter the 12-digit UTR number from your payment confirmation
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="flex flex-col gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="utr">UTR Number</Label>
+              <Input
+                id="utr"
+                placeholder="Enter 12-digit UTR"
+                value={utrNumber}
+                onChange={(e) => setUtrNumber(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                maxLength={12}
+                className="text-center text-lg tracking-wider"
+              />
+              <p className="text-xs text-muted-foreground text-center">
+                {utrNumber.length}/12 digits
+              </p>
+            </div>
+          </div>
+
+          <Button 
+            onClick={handleUtrSubmit} 
+            className="w-full"
+            size="lg"
+            disabled={utrNumber.length !== 12}
+          >
+            Generate Plan
+          </Button>
         </DialogContent>
       </Dialog>
 
