@@ -7,8 +7,10 @@ import Index from "./pages/Index";
 import Favorites from "./pages/Favorites";
 import AddProperty from "./pages/AddProperty";
 import Chats from "./pages/Chats";
+import ChatDetail from "./pages/ChatDetail";
 import Profile from "./pages/Profile";
 import Architect from "./pages/Architect";
+import PropertyDetail from "./pages/PropertyDetail";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -25,8 +27,10 @@ const App = () => (
           <Route path="/favorites" element={<Favorites />} />
           <Route path="/add-property" element={<AddProperty />} />
           <Route path="/chats" element={<Chats />} />
+          <Route path="/chat/:id" element={<ChatDetail />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/architect" element={<Architect />} />
+          <Route path="/property/:id" element={<PropertyDetail />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

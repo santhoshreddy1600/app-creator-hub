@@ -4,15 +4,106 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ArrowLeft, Sparkles, Download } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import paymentQR from "@/assets/payment-qr.jpeg";
 
 const Architect = () => {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [sqft, setSqft] = useState("");
   const [bhk, setBhk] = useState("");
   const [facing, setFacing] = useState("");
+  const [showPayment, setShowPayment] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [generatedPlan, setGeneratedPlan] = useState("");
+  const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
+
+  const handleGeneratePlan = async () => {
+    if (!sqft || !bhk || !facing) {
+      toast({
+        variant: "destructive",
+        title: "Missing information",
+        description: "Please fill in all fields",
+      });
+      return;
+    }
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      // Create plan record
+      const { data: planData, error: planError } = await supabase
+        .from("architect_plans")
+        .insert({
+          user_id: user.id,
+          sqft: parseInt(sqft),
+          bhk: parseInt(bhk),
+          facing,
+          payment_status: "pending",
+        })
+        .select()
+        .single();
+
+      if (planError) throw planError;
+
+      setCurrentPlanId(planData.id);
+      setShowPayment(true);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message,
+      });
+    }
+  };
+
+  const handlePaymentConfirmed = async () => {
+    if (!currentPlanId) return;
+
+    setGenerating(true);
+    setShowPayment(false);
+
+    toast({
+      title: "Generating your plan...",
+      description: "This will take about a minute. Please wait.",
+    });
+
+    try {
+      // Wait for 1 minute as requested
+      await new Promise(resolve => setTimeout(resolve, 60000));
+
+      const { data, error } = await supabase.functions.invoke("generate-house-plan", {
+        body: {
+          planId: currentPlanId,
+          sqft: parseInt(sqft),
+          bhk: parseInt(bhk),
+          facing,
+        },
+      });
+
+      if (error) throw error;
+
+      setGeneratedPlan(data.plan);
+      toast({
+        title: "Plan generated!",
+        description: "Your custom house plan is ready.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Generation failed",
+        description: error.message,
+      });
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -84,14 +175,60 @@ const Architect = () => {
                 <span className="text-sm text-muted-foreground">Plan Cost</span>
                 <span className="text-xl font-bold">₹100</span>
               </div>
-              <Button className="w-full gap-2" size="lg">
+              <Button 
+                className="w-full gap-2" 
+                size="lg"
+                onClick={handleGeneratePlan}
+                disabled={generating}
+              >
                 <Sparkles className="h-4 w-4" />
-                Generate Plan & Pay
+                {generating ? "Generating..." : "Generate Plan & Pay"}
               </Button>
             </div>
+
+            {generatedPlan && (
+              <div className="pt-4 border-t space-y-4">
+                <h3 className="font-semibold">Your Generated Plan:</h3>
+                <div className="bg-muted p-4 rounded-lg whitespace-pre-wrap text-sm">
+                  {generatedPlan}
+                </div>
+                <Button className="w-full gap-2" variant="outline">
+                  <Download className="h-4 w-4" />
+                  Download Plan
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </main>
+
+      <Dialog open={showPayment} onOpenChange={setShowPayment}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Complete Payment</DialogTitle>
+            <DialogDescription>
+              Scan the QR code to pay ₹100 via any UPI app
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center space-y-4 py-4">
+            <img 
+              src={paymentQR} 
+              alt="Payment QR Code" 
+              className="w-64 h-64 object-contain rounded-lg border"
+            />
+            <div className="text-center space-y-2">
+              <p className="text-sm font-medium">UPI ID: santhoshreddy01600@okicici</p>
+              <p className="text-xs text-muted-foreground">Amount: ₹100</p>
+            </div>
+            <Button 
+              className="w-full" 
+              onClick={handlePaymentConfirmed}
+            >
+              I've Completed Payment
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <NavigationBar />
     </div>
