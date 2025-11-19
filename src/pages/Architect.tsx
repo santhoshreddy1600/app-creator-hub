@@ -189,13 +189,38 @@ const Architect = () => {
             {generatedPlan && (
               <div className="pt-4 border-t space-y-4">
                 <h3 className="font-semibold">Your Generated Plan:</h3>
-                <div className="bg-muted p-4 rounded-lg whitespace-pre-wrap text-sm">
-                  {generatedPlan}
+                <p className="text-sm text-muted-foreground">
+                  {bhk} BHK • {sqft} sq ft • {facing} Facing
+                </p>
+                <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden">
+                  <img 
+                    src={generatedPlan} 
+                    alt="Generated house plan with directional indicators"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
-                <Button className="w-full gap-2" variant="outline">
-                  <Download className="h-4 w-4" />
-                  Download Plan
-                </Button>
+                <div className="flex gap-2">
+                  <Button 
+                    onClick={() => {
+                      const a = document.createElement('a');
+                      a.href = generatedPlan;
+                      a.download = `house-plan-${bhk}BHK-${sqft}sqft-${facing}.png`;
+                      a.click();
+                    }}
+                    className="flex-1 gap-2"
+                    variant="outline"
+                  >
+                    <Download className="h-4 w-4" />
+                    Download
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => window.open(generatedPlan, '_blank')}
+                    className="flex-1"
+                  >
+                    View Full Size
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
