@@ -14,9 +14,43 @@ serve(async (req) => {
   try {
     const { planId, sqft, bhk, facing } = await req.json();
     
+    // Validate inputs
+    if (!planId || typeof planId !== 'string') {
+      return new Response(
+        JSON.stringify({ error: "Invalid plan ID", success: false }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (!sqft || typeof sqft !== 'number' || sqft < 100 || sqft > 10000) {
+      return new Response(
+        JSON.stringify({ error: "Square feet must be between 100 and 10,000", success: false }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (!bhk || typeof bhk !== 'number' || bhk < 1 || bhk > 10) {
+      return new Response(
+        JSON.stringify({ error: "BHK must be between 1 and 10", success: false }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const validFacings = ['north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest'];
+    if (!facing || !validFacings.includes(facing.toLowerCase())) {
+      return new Response(
+        JSON.stringify({ error: "Invalid facing direction", success: false }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    
     const HUGGINGFACE_API_KEY = Deno.env.get("HUGGINGFACE_API_KEY");
     if (!HUGGINGFACE_API_KEY) {
-      throw new Error("HUGGINGFACE_API_KEY is not configured");
+      console.error("HUGGINGFACE_API_KEY not configured");
+      return new Response(
+        JSON.stringify({ error: "AI service not configured. Please contact support.", success: false }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     const supabaseClient = createClient(
@@ -45,25 +79,85 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
 
     console.log("Generating floor plan image with Hugging Face...");
 
-    // Generate floor plan using direct HTTP request to new Hugging Face endpoint
-    const response = await fetch(
-      "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell",
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${HUGGINGFACE_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          inputs: floorPlanPrompt,
-        }),
+    // Generate floor plan using direct HTTP request with timeout
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
+
+    let response;
+    try {
+      response = await fetch(
+        "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell",
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${HUGGINGFACE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            inputs: floorPlanPrompt,
+          }),
+          signal: controller.signal,
+        }
+      );
+    } catch (error: any) {
+      clearTimeout(timeoutId);
+      if (error.name === 'AbortError') {
+        console.error("Request timeout");
+        return new Response(
+          JSON.stringify({ 
+            error: "AI generation timed out. Please try again or contact support if the issue persists.", 
+            success: false 
+          }),
+          { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
-    );
+      throw error;
+    }
+    clearTimeout(timeoutId);
 
     if (!response.ok) {
       const errorText = await response.text();
       console.error("Hugging Face API error:", response.status, errorText);
-      throw new Error(`Hugging Face API error: ${response.status} - ${errorText}`);
+      
+      // Handle specific error cases
+      if (response.status === 429) {
+        return new Response(
+          JSON.stringify({ 
+            error: "AI service is currently at capacity. Please try again in a few minutes.", 
+            success: false 
+          }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
+      if (response.status === 503) {
+        return new Response(
+          JSON.stringify({ 
+            error: "AI model is currently loading. Please wait a moment and try again.", 
+            success: false 
+          }),
+          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        console.error("Authentication error with AI service");
+        return new Response(
+          JSON.stringify({ 
+            error: "AI service authentication failed. Please contact support.", 
+            success: false 
+          }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({ 
+          error: `Failed to generate floor plan. Please try again or contact support. (Error: ${response.status})`, 
+          success: false 
+        }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     // Convert the blob response to base64
@@ -111,8 +205,20 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
 
   } catch (error: any) {
     console.error("Error in generate-house-plan:", error);
+    
+    // Provide user-friendly error message
+    let userMessage = "An unexpected error occurred while generating the floor plan. Please try again.";
+    
+    if (error.message?.includes("fetch")) {
+      userMessage = "Network error. Please check your connection and try again.";
+    } else if (error.message?.includes("JSON")) {
+      userMessage = "Invalid request data. Please refresh the page and try again.";
+    } else if (error.message?.includes("Database")) {
+      userMessage = "Failed to save the floor plan. Please contact support.";
+    }
+    
     return new Response(
-      JSON.stringify({ error: error.message, success: false }),
+      JSON.stringify({ error: userMessage, success: false }),
       { 
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" } 
