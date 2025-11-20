@@ -44,9 +44,9 @@ serve(async (req) => {
       );
     }
     
-    const HUGGINGFACE_API_KEY = Deno.env.get("HUGGINGFACE_API_KEY");
-    if (!HUGGINGFACE_API_KEY) {
-      console.error("HUGGINGFACE_API_KEY not configured");
+    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+    if (!OPENAI_API_KEY) {
+      console.error("OPENAI_API_KEY not configured");
       return new Response(
         JSON.stringify({ error: "AI service not configured. Please contact support.", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -77,24 +77,29 @@ Requirements:
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
 
-    console.log("Generating floor plan image with Hugging Face...");
+    console.log("Generating floor plan image with OpenAI...");
 
-    // Generate floor plan using direct HTTP request with timeout
+    // Generate floor plan using OpenAI with timeout
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
 
     let response;
     try {
       response = await fetch(
-        "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell",
+        "https://api.openai.com/v1/images/generations",
         {
           method: "POST",
           headers: {
-            "Authorization": `Bearer ${HUGGINGFACE_API_KEY}`,
+            "Authorization": `Bearer ${OPENAI_API_KEY}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            inputs: floorPlanPrompt,
+            model: "gpt-image-1",
+            prompt: floorPlanPrompt,
+            n: 1,
+            size: "1024x1024",
+            quality: "high",
+            output_format: "png"
           }),
           signal: controller.signal,
         }
@@ -117,7 +122,7 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("Hugging Face API error:", response.status, errorText);
+      console.error("OpenAI API error:", response.status, errorText);
       
       // Handle specific error cases
       if (response.status === 429) {
@@ -129,22 +134,12 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      
-      if (response.status === 503) {
-        return new Response(
-          JSON.stringify({ 
-            error: "AI model is currently loading. Please wait a moment and try again.", 
-            success: false 
-          }),
-          { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
 
       if (response.status === 401 || response.status === 403) {
         console.error("Authentication error with AI service");
         return new Response(
           JSON.stringify({ 
-            error: "AI service authentication failed. Please contact support.", 
+            error: "AI service authentication failed. Please check your OpenAI credits.", 
             success: false 
           }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -160,20 +155,22 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
       );
     }
 
-    // Convert the blob response to base64
-    const imageBlob = await response.blob();
-    const arrayBuffer = await imageBlob.arrayBuffer();
-    const uint8Array = new Uint8Array(arrayBuffer);
-    let base64Image = '';
-    const chunkSize = 8192;
+    // Parse OpenAI response and get base64 image
+    const openaiData = await response.json();
+    console.log("OpenAI response received");
     
-    for (let i = 0; i < uint8Array.length; i += chunkSize) {
-      const chunk = uint8Array.slice(i, i + chunkSize);
-      base64Image += String.fromCharCode.apply(null, Array.from(chunk));
+    if (!openaiData.data?.[0]?.b64_json) {
+      console.error("Invalid OpenAI response format");
+      return new Response(
+        JSON.stringify({ 
+          error: "Failed to process generated image.", 
+          success: false 
+        }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
-    base64Image = btoa(base64Image);
     
-    const floorPlanImage = `data:image/png;base64,${base64Image}`;
+    const floorPlanImage = `data:image/png;base64,${openaiData.data[0].b64_json}`;
     
     console.log("Floor plan generated successfully");
 
