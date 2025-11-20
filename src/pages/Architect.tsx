@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Sparkles, Download } from "lucide-react";
+import { ArrowLeft, Sparkles, Download, Clock, Loader2 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,6 +28,8 @@ const Architect = () => {
   const [showUtrInput, setShowUtrInput] = useState(false);
   const [planType, setPlanType] = useState<"2d" | "3d">("2d");
   const [currentAmount, setCurrentAmount] = useState(100);
+  const [progressStatus, setProgressStatus] = useState<"idle" | "waiting_approval" | "generating" | "completed">("idle");
+  const [progressMessage, setProgressMessage] = useState("");
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -43,6 +46,56 @@ const Architect = () => {
     
     checkAuth();
   }, [navigate, toast]);
+
+  // Poll for plan status when we have a pending plan
+  useEffect(() => {
+    if (!currentPlanId || progressStatus === "idle" || progressStatus === "completed") return;
+
+    const pollInterval = setInterval(async () => {
+      try {
+        const { data: plan, error } = await supabase
+          .from("architect_plans")
+          .select("payment_status, ai_generated_file")
+          .eq("id", currentPlanId)
+          .single();
+
+        if (error) throw error;
+
+        if (plan.payment_status === "processing") {
+          setProgressStatus("waiting_approval");
+          setProgressMessage("Waiting for admin to verify payment...");
+        } else if (plan.payment_status === "approved" && !plan.ai_generated_file) {
+          setProgressStatus("generating");
+          setProgressMessage("Generating your floor plan with AI...");
+        } else if (plan.payment_status === "completed" && plan.ai_generated_file) {
+          setProgressStatus("completed");
+          setProgressMessage("Floor plan ready!");
+          setGeneratedPlan(plan.ai_generated_file);
+          setGenerating(false);
+          clearInterval(pollInterval);
+          
+          toast({
+            title: "Generation complete!",
+            description: "Your floor plan is ready to view and download.",
+          });
+        } else if (plan.payment_status === "rejected") {
+          setProgressStatus("idle");
+          setGenerating(false);
+          clearInterval(pollInterval);
+          
+          toast({
+            variant: "destructive",
+            title: "Payment verification failed",
+            description: "Please check your UTR number and try again.",
+          });
+        }
+      } catch (error: any) {
+        console.error("Error polling plan status:", error);
+      }
+    }, 3000); // Poll every 3 seconds
+
+    return () => clearInterval(pollInterval);
+  }, [currentPlanId, progressStatus, toast]);
 
   const handleGeneratePlan = async (type: "2d" | "3d") => {
     if (!sqft || !bhk || !facing) {
@@ -121,6 +174,8 @@ const Architect = () => {
 
     setShowUtrInput(false);
     setGenerating(true);
+    setProgressStatus("waiting_approval");
+    setProgressMessage("Submitting payment verification...");
 
     toast({
       title: "UTR submitted successfully",
@@ -166,16 +221,7 @@ const Architect = () => {
         // Don't fail the whole operation if notification fails
       }
 
-      toast({
-        title: "Request submitted",
-        description: "Your plan will be generated after admin verification of payment. Admin has been notified.",
-      });
-
-      // Reset form
-      setSqft("");
-      setBhk("");
-      setFacing("");
-      setCurrentPlanId(null);
+      // Don't reset form or plan ID - we need to poll for updates
       setUtrNumber("");
     } catch (error: any) {
       toast({
@@ -183,8 +229,8 @@ const Architect = () => {
         title: "Submission failed",
         description: error.message,
       });
-    } finally {
       setGenerating(false);
+      setProgressStatus("idle");
     }
   };
 
@@ -288,6 +334,75 @@ const Architect = () => {
               </div>
             </div>
 
+            {/* Progress Indicator */}
+            {(progressStatus === "waiting_approval" || progressStatus === "generating") && (
+              <div className="pt-4 border-t space-y-4">
+                <Card className="bg-muted/50">
+                  <CardContent className="pt-6 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="relative">
+                        <Loader2 className="h-8 w-8 text-primary animate-spin" />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-lg">
+                          {progressStatus === "waiting_approval" ? "Verifying Payment" : "Generating Plan"}
+                        </h3>
+                        <p className="text-sm text-muted-foreground">{progressMessage}</p>
+                      </div>
+                    </div>
+                    
+                    <Progress 
+                      value={progressStatus === "waiting_approval" ? 33 : 66} 
+                      className="h-2"
+                    />
+                    
+                    <div className="space-y-2 text-sm">
+                      <div className="flex items-center gap-2">
+                        {progressStatus === "waiting_approval" ? (
+                          <Loader2 className="h-4 w-4 text-primary animate-spin" />
+                        ) : (
+                          <div className="h-4 w-4 rounded-full bg-primary flex items-center justify-center">
+                            <div className="h-2 w-2 rounded-full bg-primary-foreground" />
+                          </div>
+                        )}
+                        <span className={progressStatus === "waiting_approval" ? "text-foreground font-medium" : "text-muted-foreground"}>
+                          Payment verification
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {progressStatus === "generating" ? (
+                          <Loader2 className="h-4 w-4 text-primary animate-spin" />
+                        ) : (
+                          <div className="h-4 w-4 rounded-full border-2 border-muted" />
+                        )}
+                        <span className={progressStatus === "generating" ? "text-foreground font-medium" : "text-muted-foreground"}>
+                          AI generation (15-30 seconds)
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="h-4 w-4 rounded-full border-2 border-muted" />
+                        <span className="text-muted-foreground">Ready to download</span>
+                      </div>
+                    </div>
+
+                    <div className="bg-background rounded-lg p-3 border">
+                      <div className="flex items-start gap-2">
+                        <Clock className="h-4 w-4 text-muted-foreground mt-0.5" />
+                        <div className="text-xs text-muted-foreground">
+                          <p className="font-medium mb-1">Estimated time:</p>
+                          <p>
+                            {progressStatus === "waiting_approval" 
+                              ? "Waiting for admin approval (usually within 5 minutes during business hours)"
+                              : "AI is generating your custom floor plan (15-30 seconds)"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
             {generatedPlan && (
               <div className="pt-4 border-t space-y-4">
                 <h3 className="font-semibold">Your Generated Plans:</h3>
@@ -322,6 +437,22 @@ const Architect = () => {
                           <Download className="h-4 w-4" />
                           Download Floor Plan
                         </Button>
+                        <Button 
+                          onClick={() => {
+                            // Reset form for new plan
+                            setSqft("");
+                            setBhk("");
+                            setFacing("");
+                            setGeneratedPlan("");
+                            setCurrentPlanId(null);
+                            setProgressStatus("idle");
+                            setProgressMessage("");
+                          }}
+                          className="w-full gap-2"
+                        >
+                          <Sparkles className="h-4 w-4" />
+                          Generate New Plan
+                        </Button>
                       </div>
                     );
                   } catch {
@@ -347,6 +478,22 @@ const Architect = () => {
                         >
                           <Download className="h-4 w-4" />
                           Download
+                        </Button>
+                        <Button 
+                          onClick={() => {
+                            // Reset form for new plan
+                            setSqft("");
+                            setBhk("");
+                            setFacing("");
+                            setGeneratedPlan("");
+                            setCurrentPlanId(null);
+                            setProgressStatus("idle");
+                            setProgressMessage("");
+                          }}
+                          className="w-full gap-2"
+                        >
+                          <Sparkles className="h-4 w-4" />
+                          Generate New Plan
                         </Button>
                       </>
                     );
