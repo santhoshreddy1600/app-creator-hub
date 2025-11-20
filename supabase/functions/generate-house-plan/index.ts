@@ -14,9 +14,9 @@ serve(async (req) => {
   try {
     const { planId, sqft, bhk, facing } = await req.json();
     
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      throw new Error("LOVABLE_API_KEY is not configured");
+    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
+    if (!GEMINI_API_KEY) {
+      throw new Error("GEMINI_API_KEY is not configured");
     }
 
     const supabaseClient = createClient(
@@ -43,26 +43,24 @@ Requirements:
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
 
-    console.log("Generating floor plan image with Lovable AI (Gemini Nano Banana)...");
+    console.log("Generating floor plan image with Google Gemini 2.5 Flash (Nano Banana)...");
 
-    // Generate floor plan using Lovable AI with Gemini Nano Banana image generation model
-    // Model: google/gemini-2.5-flash-image-preview (aka Nano Banana)
-    // Fast, high-quality image generation optimized for architectural drawings
-    const floorPlanResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    // Generate floor plan using Google's Gemini API directly
+    // Model: gemini-2.0-flash-exp with image generation capabilities
+    const floorPlanResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${GEMINI_API_KEY}`, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-image-preview", // Nano Banana model
-        messages: [
-          {
-            role: "user",
-            content: floorPlanPrompt
-          }
-        ],
-        modalities: ["image", "text"]
+        contents: [{
+          parts: [{
+            text: floorPlanPrompt
+          }]
+        }],
+        generationConfig: {
+          response_modalities: ["image"]
+        }
       })
     });
 
@@ -94,20 +92,23 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
         );
       }
       const errorText = await floorPlanResponse.text();
-      console.error("Lovable AI error:", floorPlanResponse.status, errorText);
+      console.error("Google Gemini API error:", floorPlanResponse.status, errorText);
       throw new Error(`Floor plan generation failed: ${errorText}`);
     }
 
     const floorPlanData = await floorPlanResponse.json();
-    console.log("Floor plan response received from Lovable AI");
+    console.log("Floor plan response received from Google Gemini");
     
-    // Gemini returns base64 image in the images array
-    const floorPlanImage = floorPlanData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    // Extract base64 image from Gemini's response
+    const imageData = floorPlanData.candidates?.[0]?.content?.parts?.find((part: any) => part.inline_data)?.inline_data;
     
-    if (!floorPlanImage) {
-      console.error("No floor plan image in Lovable AI response");
+    if (!imageData || !imageData.data) {
+      console.error("No floor plan image in Gemini response:", JSON.stringify(floorPlanData));
       throw new Error("Failed to generate floor plan image");
     }
+    
+    // Convert to data URL with proper mime type
+    const floorPlanImage = `data:${imageData.mime_type};base64,${imageData.data}`;
     
     console.log("Floor plan generated successfully");
 
