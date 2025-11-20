@@ -14,9 +14,9 @@ serve(async (req) => {
   try {
     const { planId, sqft, bhk, facing } = await req.json();
     
-    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-    if (!GEMINI_API_KEY) {
-      throw new Error("GEMINI_API_KEY is not configured");
+    const STABILITY_API_KEY = Deno.env.get("STABILITY_API_KEY");
+    if (!STABILITY_API_KEY) {
+      throw new Error("STABILITY_API_KEY is not configured");
     }
 
     const supabaseClient = createClient(
@@ -43,25 +43,23 @@ Requirements:
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
 
-    console.log("Generating floor plan image with Google Gemini 2.5 Flash (Nano Banana)...");
+    console.log("Generating floor plan image with Stability AI (Stable Diffusion 3.5)...");
 
-    // Generate floor plan using Google's Gemini API directly
-    // Model: gemini-2.0-flash-exp with image generation capabilities
-    const floorPlanResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${GEMINI_API_KEY}`, {
+    // Generate floor plan using Stability AI
+    // Using SD3.5 Large model for high-quality architectural drawings
+    const formData = new FormData();
+    formData.append("prompt", floorPlanPrompt);
+    formData.append("output_format", "png");
+    formData.append("aspect_ratio", "1:1");
+    formData.append("model", "sd3.5-large");
+    
+    const floorPlanResponse = await fetch("https://api.stability.ai/v2beta/stable-image/generate/sd3", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
+        "Authorization": `Bearer ${STABILITY_API_KEY}`,
+        "Accept": "image/*",
       },
-      body: JSON.stringify({
-        contents: [{
-          parts: [{
-            text: floorPlanPrompt
-          }]
-        }],
-        generationConfig: {
-          response_modalities: ["image"]
-        }
-      })
+      body: formData
     });
 
     if (!floorPlanResponse.ok) {
@@ -92,25 +90,18 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
         );
       }
       const errorText = await floorPlanResponse.text();
-      console.error("Google Gemini API error:", floorPlanResponse.status, errorText);
+      console.error("Stability AI error:", floorPlanResponse.status, errorText);
       throw new Error(`Floor plan generation failed: ${errorText}`);
     }
 
-    const floorPlanData = await floorPlanResponse.json();
-    console.log("Floor plan response received from Google Gemini");
+    // Stability AI returns the image directly as binary data
+    const imageBlob = await floorPlanResponse.blob();
+    const arrayBuffer = await imageBlob.arrayBuffer();
+    const base64Image = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
     
-    // Extract base64 image from Gemini's response
-    const imageData = floorPlanData.candidates?.[0]?.content?.parts?.find((part: any) => part.inline_data)?.inline_data;
+    const floorPlanImage = `data:image/png;base64,${base64Image}`;
     
-    if (!imageData || !imageData.data) {
-      console.error("No floor plan image in Gemini response:", JSON.stringify(floorPlanData));
-      throw new Error("Failed to generate floor plan image");
-    }
-    
-    // Convert to data URL with proper mime type
-    const floorPlanImage = `data:${imageData.mime_type};base64,${imageData.data}`;
-    
-    console.log("Floor plan generated successfully");
+    console.log("Floor plan generated successfully with Stability AI");
 
     // Update database with the generated image
     const { error: updateError } = await supabaseClient
