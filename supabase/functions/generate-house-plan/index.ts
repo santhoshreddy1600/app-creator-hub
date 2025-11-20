@@ -14,9 +14,9 @@ serve(async (req) => {
   try {
     const { planId, sqft, bhk, facing } = await req.json();
     
-    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-    if (!OPENAI_API_KEY) {
-      throw new Error("OPENAI_API_KEY is not configured");
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      throw new Error("LOVABLE_API_KEY is not configured");
     }
 
     const supabaseClient = createClient(
@@ -43,23 +43,24 @@ Requirements:
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
 
-    console.log("Generating floor plan image with OpenAI...");
+    console.log("Generating floor plan image with Lovable AI (Gemini)...");
 
-    // Generate floor plan using DALL-E 3
-    const floorPlanResponse = await fetch("https://api.openai.com/v1/images/generations", {
+    // Generate floor plan using Lovable AI with Gemini image generation
+    const floorPlanResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${OPENAI_API_KEY}`,
+        "Authorization": `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "dall-e-3",
-        prompt: floorPlanPrompt,
-        n: 1,
-        size: "1024x1024",
-        quality: "hd",
-        style: "natural",
-        response_format: "url"
+        model: "google/gemini-2.5-flash-image-preview",
+        messages: [
+          {
+            role: "user",
+            content: floorPlanPrompt
+          }
+        ],
+        modalities: ["image", "text"]
       })
     });
 
@@ -91,18 +92,18 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
         );
       }
       const errorText = await floorPlanResponse.text();
-      console.error("OpenAI API error:", floorPlanResponse.status, errorText);
+      console.error("Lovable AI error:", floorPlanResponse.status, errorText);
       throw new Error(`Floor plan generation failed: ${errorText}`);
     }
 
     const floorPlanData = await floorPlanResponse.json();
-    console.log("Floor plan response received from DALL-E 3");
+    console.log("Floor plan response received from Lovable AI");
     
-    // DALL-E 3 returns URL
-    const floorPlanImage = floorPlanData.data?.[0]?.url;
+    // Gemini returns base64 image in the images array
+    const floorPlanImage = floorPlanData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
     
     if (!floorPlanImage) {
-      console.error("No floor plan image URL in OpenAI response");
+      console.error("No floor plan image in Lovable AI response");
       throw new Error("Failed to generate floor plan image");
     }
     
