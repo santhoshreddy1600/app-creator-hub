@@ -117,13 +117,13 @@ const Admin = () => {
 
       toast({
         title: "Plan approved",
-        description: "The plan generation request has been approved and will be processed.",
+        description: "Generating floor plan... This may take a moment.",
       });
 
       // Trigger plan generation
       const plan = [...plansWithUtr, ...plansWithoutUtr].find(p => p.id === planId);
       if (plan) {
-        const { error: genError } = await supabase.functions.invoke("generate-house-plan", {
+        const { data, error: genError } = await supabase.functions.invoke("generate-house-plan", {
           body: {
             planId: plan.id,
             sqft: plan.sqft,
@@ -133,20 +133,55 @@ const Admin = () => {
         });
 
         if (genError) {
+          let errorMessage = "Failed to generate floor plan. Please try again.";
+          
+          // Handle specific error types
+          if (genError.message?.includes("fetch failed")) {
+            errorMessage = "Network error. Please check your connection and try again.";
+          } else if (genError.message?.includes("timeout")) {
+            errorMessage = "Generation timed out. The AI service may be busy. Please try again in a few minutes.";
+          } else if (genError.message?.includes("capacity")) {
+            errorMessage = "AI service is at capacity. Please try again in a few minutes.";
+          } else if (genError.message?.includes("loading")) {
+            errorMessage = "AI model is loading. Please wait a moment and try again.";
+          } else if (genError.message) {
+            errorMessage = genError.message;
+          }
+
           toast({
             variant: "destructive",
             title: "Generation failed",
-            description: genError.message,
+            description: errorMessage,
+          });
+        } else if (data && !data.success) {
+          // Handle error from the function response body
+          toast({
+            variant: "destructive",
+            title: "Generation failed",
+            description: data.error || "An unexpected error occurred",
+          });
+        } else {
+          toast({
+            title: "Success!",
+            description: "Floor plan generated successfully",
           });
         }
       }
 
       fetchPlans();
     } catch (error: any) {
+      let errorMessage = "Failed to approve plan. Please try again.";
+      
+      if (error.message?.includes("network") || error.message?.includes("fetch")) {
+        errorMessage = "Network error. Please check your connection and try again.";
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
       toast({
         variant: "destructive",
         title: "Error approving plan",
-        description: error.message,
+        description: errorMessage,
       });
     }
   };
@@ -162,15 +197,23 @@ const Admin = () => {
 
       toast({
         title: "Plan rejected",
-        description: "The plan generation request has been rejected.",
+        description: "The plan request has been rejected.",
       });
 
       fetchPlans();
     } catch (error: any) {
+      let errorMessage = "Failed to reject plan. Please try again.";
+      
+      if (error.message?.includes("network") || error.message?.includes("fetch")) {
+        errorMessage = "Network error. Please check your connection and try again.";
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
       toast({
         variant: "destructive",
         title: "Error rejecting plan",
-        description: error.message,
+        description: errorMessage,
       });
     }
   };
