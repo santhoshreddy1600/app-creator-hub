@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { HfInference } from "https://esm.sh/@huggingface/inference@2.8.0";
+import { HfInference } from "https://esm.sh/@huggingface/inference@3";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -44,9 +44,9 @@ Requirements:
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
 
-    console.log("Generating floor plan image with Hugging Face (FREE)...");
+    console.log("Generating floor plan image with Hugging Face...");
 
-    // Generate floor plan using Hugging Face's free FLUX model
+    // Generate floor plan using Hugging Face's FLUX model
     const hf = new HfInference(HUGGINGFACE_API_KEY);
     
     const image = await hf.textToImage({
@@ -54,8 +54,8 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
       model: 'black-forest-labs/FLUX.1-schnell',
     });
 
-    // Convert the blob to base64
-    const arrayBuffer = await image.arrayBuffer();
+    // Convert the image response to base64
+    const arrayBuffer = await (image as unknown as Blob).arrayBuffer();
     const uint8Array = new Uint8Array(arrayBuffer);
     let base64Image = '';
     const chunkSize = 8192;
@@ -68,7 +68,7 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
     
     const floorPlanImage = `data:image/png;base64,${base64Image}`;
     
-    console.log("Floor plan generated successfully with Hugging Face (FREE)");
+    console.log("Floor plan generated successfully");
 
     // Update database with the generated image
     const { error: updateError } = await supabaseClient
