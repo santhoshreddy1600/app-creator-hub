@@ -97,7 +97,17 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
     // Stability AI returns the image directly as binary data
     const imageBlob = await floorPlanResponse.blob();
     const arrayBuffer = await imageBlob.arrayBuffer();
-    const base64Image = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+    
+    // Convert binary to base64 in chunks to avoid stack overflow
+    const uint8Array = new Uint8Array(arrayBuffer);
+    let base64Image = '';
+    const chunkSize = 8192;
+    
+    for (let i = 0; i < uint8Array.length; i += chunkSize) {
+      const chunk = uint8Array.slice(i, i + chunkSize);
+      base64Image += String.fromCharCode.apply(null, Array.from(chunk));
+    }
+    base64Image = btoa(base64Image);
     
     const floorPlanImage = `data:image/png;base64,${base64Image}`;
     
