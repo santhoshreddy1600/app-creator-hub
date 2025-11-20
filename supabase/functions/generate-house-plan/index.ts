@@ -45,7 +45,7 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
 
     console.log("Generating floor plan image with OpenAI...");
 
-    // Generate floor plan using OpenAI
+    // Generate floor plan using DALL-E 3
     const floorPlanResponse = await fetch("https://api.openai.com/v1/images/generations", {
       method: "POST",
       headers: {
@@ -53,12 +53,13 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-image-1",
+        model: "dall-e-3",
         prompt: floorPlanPrompt,
         n: 1,
         size: "1024x1024",
-        quality: "high"
-        // Note: gpt-image-1 always returns base64, no response_format parameter needed
+        quality: "hd",
+        style: "natural",
+        response_format: "url"
       })
     });
 
@@ -95,18 +96,15 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
     }
 
     const floorPlanData = await floorPlanResponse.json();
-    console.log("Floor plan response received from OpenAI");
+    console.log("Floor plan response received from DALL-E 3");
     
-    // gpt-image-1 returns base64 encoded images
-    const floorPlanBase64 = floorPlanData.data?.[0]?.b64_json;
+    // DALL-E 3 returns URL
+    const floorPlanImage = floorPlanData.data?.[0]?.url;
     
-    if (!floorPlanBase64) {
-      console.error("No floor plan image in OpenAI response");
+    if (!floorPlanImage) {
+      console.error("No floor plan image URL in OpenAI response");
       throw new Error("Failed to generate floor plan image");
     }
-
-    // Convert base64 to data URL
-    const floorPlanImage = `data:image/png;base64,${floorPlanBase64}`;
     
     console.log("Floor plan generated successfully");
 
