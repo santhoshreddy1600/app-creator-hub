@@ -43,9 +43,11 @@ Requirements:
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
 
-    console.log("Generating floor plan image with Lovable AI (Gemini)...");
+    console.log("Generating floor plan image with Lovable AI (Gemini Nano Banana)...");
 
-    // Generate floor plan using Lovable AI with Gemini image generation
+    // Generate floor plan using Lovable AI with Gemini Nano Banana image generation model
+    // Model: google/gemini-2.5-flash-image-preview (aka Nano Banana)
+    // Fast, high-quality image generation optimized for architectural drawings
     const floorPlanResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -53,7 +55,7 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-image-preview",
+        model: "google/gemini-2.5-flash-image-preview", // Nano Banana model
         messages: [
           {
             role: "user",
