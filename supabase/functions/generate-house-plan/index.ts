@@ -1,6 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { HfInference } from "https://esm.sh/@huggingface/inference@3";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -46,16 +45,30 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
 
     console.log("Generating floor plan image with Hugging Face...");
 
-    // Generate floor plan using Hugging Face's FLUX model
-    const hf = new HfInference(HUGGINGFACE_API_KEY);
-    
-    const image = await hf.textToImage({
-      inputs: floorPlanPrompt,
-      model: 'black-forest-labs/FLUX.1-schnell',
-    });
+    // Generate floor plan using direct HTTP request to new Hugging Face endpoint
+    const response = await fetch(
+      "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell",
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${HUGGINGFACE_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          inputs: floorPlanPrompt,
+        }),
+      }
+    );
 
-    // Convert the image response to base64
-    const arrayBuffer = await (image as unknown as Blob).arrayBuffer();
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("Hugging Face API error:", response.status, errorText);
+      throw new Error(`Hugging Face API error: ${response.status} - ${errorText}`);
+    }
+
+    // Convert the blob response to base64
+    const imageBlob = await response.blob();
+    const arrayBuffer = await imageBlob.arrayBuffer();
     const uint8Array = new Uint8Array(arrayBuffer);
     let base64Image = '';
     const chunkSize = 8192;
