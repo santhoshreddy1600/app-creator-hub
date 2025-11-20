@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { HfInference } from "https://esm.sh/@huggingface/inference@2.3.2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,9 +15,9 @@ serve(async (req) => {
   try {
     const { planId, sqft, bhk, facing } = await req.json();
     
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      throw new Error("LOVABLE_API_KEY is not configured");
+    const HUGGINGFACE_API_KEY = Deno.env.get("HUGGINGFACE_API_KEY");
+    if (!HUGGINGFACE_API_KEY) {
+      throw new Error("HUGGINGFACE_API_KEY is not configured");
     }
 
     const supabaseClient = createClient(
@@ -43,71 +44,31 @@ Requirements:
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
 
-    console.log("Generating floor plan image with Lovable AI...");
+    console.log("Generating floor plan image with Hugging Face (FREE)...");
 
-    // Generate floor plan using Lovable AI Gateway with Gemini
-    const floorPlanResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash-image-preview",
-        messages: [
-          {
-            role: "user",
-            content: floorPlanPrompt
-          }
-        ],
-        modalities: ["image", "text"]
-      })
+    // Generate floor plan using Hugging Face's free FLUX model
+    const hf = new HfInference(HUGGINGFACE_API_KEY);
+    
+    const image = await hf.textToImage({
+      inputs: floorPlanPrompt,
+      model: 'black-forest-labs/FLUX.1-schnell',
     });
 
-    if (!floorPlanResponse.ok) {
-      if (floorPlanResponse.status === 429) {
-        console.error("Rate limit exceeded for floor plan generation");
-        return new Response(
-          JSON.stringify({ 
-            error: "Rate limits exceeded. Please try again later.",
-            success: false 
-          }), 
-          { 
-            status: 429,
-            headers: { ...corsHeaders, "Content-Type": "application/json" } 
-          }
-        );
-      }
-      if (floorPlanResponse.status === 402) {
-        console.error("Payment required for floor plan generation");
-        return new Response(
-          JSON.stringify({ 
-            error: "Lovable AI credits needed. Please add credits in Settings → Workspace → Usage.",
-            success: false 
-          }), 
-          { 
-            status: 402,
-            headers: { ...corsHeaders, "Content-Type": "application/json" } 
-          }
-        );
-      }
-      const errorText = await floorPlanResponse.text();
-      console.error("Lovable AI error:", floorPlanResponse.status, errorText);
-      throw new Error(`Floor plan generation failed: ${errorText}`);
+    // Convert the blob to base64
+    const arrayBuffer = await image.arrayBuffer();
+    const uint8Array = new Uint8Array(arrayBuffer);
+    let base64Image = '';
+    const chunkSize = 8192;
+    
+    for (let i = 0; i < uint8Array.length; i += chunkSize) {
+      const chunk = uint8Array.slice(i, i + chunkSize);
+      base64Image += String.fromCharCode.apply(null, Array.from(chunk));
     }
-
-    const floorPlanData = await floorPlanResponse.json();
-    console.log("Floor plan response received from Lovable AI");
+    base64Image = btoa(base64Image);
     
-    // Extract base64 image from response
-    const floorPlanImage = floorPlanData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    const floorPlanImage = `data:image/png;base64,${base64Image}`;
     
-    if (!floorPlanImage) {
-      console.error("No floor plan image in response");
-      throw new Error("Failed to generate floor plan image");
-    }
-    
-    console.log("Floor plan generated successfully");
+    console.log("Floor plan generated successfully with Hugging Face (FREE)");
 
     // Update database with the generated image
     const { error: updateError } = await supabaseClient
