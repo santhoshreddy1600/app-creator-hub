@@ -14,9 +14,9 @@ serve(async (req) => {
   try {
     const { planId, sqft, bhk, facing } = await req.json();
     
-    const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-    if (!OPENAI_API_KEY) {
-      throw new Error("OPENAI_API_KEY is not configured");
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      throw new Error("LOVABLE_API_KEY is not configured");
     }
 
     const supabaseClient = createClient(
@@ -43,22 +43,24 @@ Requirements:
 
 Style: Professional architectural blueprint, technical drawing, top-down view, black lines on white background with room labels and measurements.`;
 
-    console.log("Generating floor plan image with OpenAI gpt-image-1...");
+    console.log("Generating floor plan image with Lovable AI (Gemini)...");
 
-    // Generate floor plan using OpenAI's gpt-image-1
-    const floorPlanResponse = await fetch("https://api.openai.com/v1/images/generations", {
+    // Generate floor plan using Lovable AI with Gemini image generation
+    const floorPlanResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${OPENAI_API_KEY}`,
+        "Authorization": `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-image-1",
-        prompt: floorPlanPrompt,
-        n: 1,
-        size: "1024x1024",
-        quality: "high"
-        // Note: gpt-image-1 always returns base64, no response_format parameter needed
+        model: "google/gemini-2.5-flash-image-preview",
+        messages: [
+          {
+            role: "user",
+            content: floorPlanPrompt
+          }
+        ],
+        modalities: ["image", "text"]
       })
     });
 
@@ -90,23 +92,20 @@ Style: Professional architectural blueprint, technical drawing, top-down view, b
         );
       }
       const errorText = await floorPlanResponse.text();
-      console.error("OpenAI API error:", floorPlanResponse.status, errorText);
+      console.error("Lovable AI error:", floorPlanResponse.status, errorText);
       throw new Error(`Floor plan generation failed: ${errorText}`);
     }
 
     const floorPlanData = await floorPlanResponse.json();
-    console.log("Floor plan response received from OpenAI");
+    console.log("Floor plan response received from Lovable AI");
     
-    // gpt-image-1 returns base64 encoded images
-    const floorPlanBase64 = floorPlanData.data?.[0]?.b64_json;
+    // Gemini returns base64 image in the images array
+    const floorPlanImage = floorPlanData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
     
-    if (!floorPlanBase64) {
-      console.error("No floor plan image in OpenAI response");
+    if (!floorPlanImage) {
+      console.error("No floor plan image in Lovable AI response");
       throw new Error("Failed to generate floor plan image");
     }
-
-    // Convert base64 to data URL
-    const floorPlanImage = `data:image/png;base64,${floorPlanBase64}`;
     
     console.log("Floor plan generated successfully");
 
