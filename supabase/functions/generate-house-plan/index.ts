@@ -57,7 +57,7 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
     
-    const prompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet, facing ${facing}. Professional architectural blueprint with room labels, dimensions, furniture placement, directional compass (N, NE, E, SE, S, SW, W, NW), wall thickness, doors, windows, and scale notation. Total area: ${sqft} sq ft. Modern technical drawing style, black lines on white background.`;
+    const prompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet, facing ${facing}. IMPORTANT: Follow Vastu Shastra principles strictly - main entrance in auspicious direction based on ${facing} facing, kitchen in southeast (Agni corner), master bedroom in southwest, pooja/prayer room in northeast (Ishan corner), bathrooms in northwest or southeast, living room in north or east. Professional architectural blueprint with room labels, dimensions, furniture placement, directional compass (N, NE, E, SE, S, SW, W, NW), wall thickness, doors, windows, and scale notation. Total area: ${sqft} sq ft. Vastu-compliant modern technical drawing style, black lines on white background.`;
 
     console.log("Generating floor plan with OpenAI...");
 
