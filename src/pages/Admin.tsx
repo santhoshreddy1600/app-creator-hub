@@ -234,6 +234,28 @@ const Admin = () => {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        {/* Summary Statistics */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardDescription>Total Pending Plans</CardDescription>
+              <CardTitle className="text-3xl">{plansWithUtr.length + plansWithoutUtr.length}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardDescription>UTRs Submitted</CardDescription>
+              <CardTitle className="text-3xl text-green-600">{plansWithUtr.length}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardDescription>Awaiting UTR</CardDescription>
+              <CardTitle className="text-3xl text-orange-600">{plansWithoutUtr.length}</CardTitle>
+            </CardHeader>
+          </Card>
+        </div>
+
         {/* UTR Submitted - Ready for Approval */}
         <Card>
           <CardHeader>
@@ -347,6 +369,7 @@ const Admin = () => {
                       <TableHead>Plan Details</TableHead>
                       <TableHead>Type</TableHead>
                       <TableHead>Amount</TableHead>
+                      <TableHead>UTR Number</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Created</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
@@ -371,6 +394,9 @@ const Admin = () => {
                           </Badge>
                         </TableCell>
                         <TableCell>₹{plan.amount}</TableCell>
+                        <TableCell>
+                          <span className="text-xs text-muted-foreground italic">Not submitted</span>
+                        </TableCell>
                         <TableCell>
                           <Badge variant="secondary">Awaiting UTR</Badge>
                         </TableCell>
