@@ -44,10 +44,10 @@ serve(async (req) => {
       );
     }
     
-    const apiKey = Deno.env.get("OPENAI_API_KEY");
+    const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "OpenAI API key not configured", success: false }),
+        JSON.stringify({ error: "Lovable AI key not configured", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -59,10 +59,10 @@ serve(async (req) => {
     
     const prompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet, facing ${facing}. IMPORTANT: Follow Vastu Shastra principles strictly - main entrance in auspicious direction based on ${facing} facing, kitchen in southeast (Agni corner), master bedroom in southwest, pooja/prayer room in northeast (Ishan corner), bathrooms in northwest or southeast, living room in north or east. Professional architectural blueprint with room labels, dimensions, furniture placement, directional compass (N, NE, E, SE, S, SW, W, NW), wall thickness, doors, windows, and scale notation. Total area: ${sqft} sq ft. Vastu-compliant modern technical drawing style, black lines on white background.`;
 
-    console.log("Generating floor plan with OpenAI...");
+    console.log("Generating floor plan with Lovable AI...");
 
-    const openaiRes = await fetch(
-      "https://api.openai.com/v1/images/generations",
+    const aiRes = await fetch(
+      "https://ai.gateway.lovable.dev/v1/chat/completions",
       {
         method: "POST",
         headers: {
@@ -70,45 +70,56 @@ serve(async (req) => {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: "gpt-image-1",
-          prompt: prompt,
-          n: 1,
-          size: "1024x1024",
-          quality: "high",
-          output_format: "png"
+          model: "google/gemini-2.5-flash-image",
+          messages: [
+            {
+              role: "user",
+              content: prompt
+            }
+          ],
+          modalities: ["image", "text"]
         })
       }
     );
 
-    const data = await openaiRes.json();
+    const data = await aiRes.json();
 
-    if (!openaiRes.ok) {
-      console.error("OpenAI error:", data.error?.message);
+    if (!aiRes.ok) {
+      console.error("Lovable AI error:", data.error?.message || data.error);
       
-      if (openaiRes.status === 429) {
+      if (aiRes.status === 429) {
         return new Response(
-          JSON.stringify({ error: "AI service at capacity. Try again in a few minutes.", success: false }),
+          JSON.stringify({ error: "Rate limit exceeded. Try again in a few minutes.", success: false }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      
+      if (aiRes.status === 402) {
+        return new Response(
+          JSON.stringify({ error: "Payment required. Please add credits to your Lovable AI workspace.", success: false }),
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
       
       return new Response(
         JSON.stringify({ 
-          error: data.error?.message || "Failed to generate floor plan. Please check your OpenAI credits.", 
+          error: data.error?.message || "Failed to generate floor plan", 
           success: false 
         }),
-        { status: openaiRes.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: aiRes.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    if (!data.data?.[0]?.b64_json) {
+    const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+    if (!imageUrl) {
       return new Response(
-        JSON.stringify({ error: "Invalid response from OpenAI", success: false }),
+        JSON.stringify({ error: "No image generated from AI", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const floorPlanImage = `data:image/png;base64,${data.data[0].b64_json}`;
+    // The image URL is already in base64 data URL format
+    const floorPlanImage = imageUrl;
     console.log("Floor plan generated successfully");
 
     // Update database with the generated image
