@@ -56,26 +56,14 @@ const AgentHome = () => {
 
   const fetchPosts = async () => {
     try {
-      // Mock data for now - you can replace with actual DB query
-      const mockPosts: SitePost[] = [
-        {
-          id: "1",
-          title: "Premium Residential Plot",
-          location: "Miyapur, Hyderabad",
-          price: "45 Lakhs",
-          description: "150 sq yards, HMDA approved, near main road. Great investment opportunity!",
-          created_at: new Date().toISOString(),
-        },
-        {
-          id: "2",
-          title: "Commercial Land",
-          location: "Gachibowli, Hyderabad",
-          price: "1.2 Crores",
-          description: "500 sq yards, perfect for business setup. Excellent connectivity.",
-          created_at: new Date(Date.now() - 86400000).toISOString(),
-        },
-      ];
-      setPosts(mockPosts);
+      const { data, error } = await supabase
+        .from("site_posts")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      setPosts(data || []);
     } catch (error: any) {
       toast({
         variant: "destructive",
