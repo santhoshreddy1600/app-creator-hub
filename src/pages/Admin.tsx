@@ -108,6 +108,20 @@ const Admin = () => {
       }
 
       setIsAdmin(true);
+      
+      // Also give admin the agent role so they can see agent interface
+      const { error: agentRoleError } = await supabase
+        .from("user_roles")
+        .insert({
+          user_id: session.user.id,
+          role: "agent",
+        });
+      
+      // Ignore duplicate errors
+      if (agentRoleError && !agentRoleError.message.includes("duplicate")) {
+        console.error("Failed to assign agent role to admin:", agentRoleError);
+      }
+      
       fetchPlans();
       fetchAgents();
       fetchSitePosts();
@@ -451,6 +465,17 @@ const Admin = () => {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <h1 className="text-xl font-bold">Admin Panel</h1>
+          <div className="ml-auto">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => navigate("/agent-home")}
+              className="gap-2"
+            >
+              <MessageCircle className="h-4 w-4" />
+              View Agent Interface
+            </Button>
+          </div>
         </div>
       </header>
 
