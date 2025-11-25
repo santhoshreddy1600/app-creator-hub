@@ -224,6 +224,15 @@ const Auth = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted p-4">
+      <div className="absolute top-4 right-4">
+        <Button 
+          variant="outline" 
+          onClick={() => navigate("/agent-subscription")}
+          className="gap-2"
+        >
+          Become an Agent
+        </Button>
+      </div>
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-2">
           <div className="flex items-center justify-center mb-4">

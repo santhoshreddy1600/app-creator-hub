@@ -27,11 +27,27 @@ type ArchitectPlan = {
   } | null;
 };
 
+type AgentSubscription = {
+  id: string;
+  agent_id: string;
+  amount: number;
+  payment_status: string;
+  utr_number: string | null;
+  created_at: string;
+  expires_at: string | null;
+  profiles: {
+    full_name: string | null;
+    phone: string;
+  } | null;
+};
+
 const Admin = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [plansWithUtr, setPlansWithUtr] = useState<ArchitectPlan[]>([]);
   const [plansWithoutUtr, setPlansWithoutUtr] = useState<ArchitectPlan[]>([]);
+  const [agentSubsWithUtr, setAgentSubsWithUtr] = useState<AgentSubscription[]>([]);
+  const [agentSubsWithoutUtr, setAgentSubsWithoutUtr] = useState<AgentSubscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -68,10 +84,41 @@ const Admin = () => {
 
       setIsAdmin(true);
       fetchPlans();
+      fetchAgentSubscriptions();
     };
 
     checkAdminAccess();
   }, [navigate, toast]);
+
+  const fetchAgentSubscriptions = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("agent_subscriptions")
+        .select(`
+          *,
+          profiles (
+            full_name,
+            phone
+          )
+        `)
+        .in("payment_status", ["pending", "processing"])
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      
+      const withUtr = (data || []).filter(sub => sub.payment_status === "processing" && sub.utr_number);
+      const withoutUtr = (data || []).filter(sub => sub.payment_status === "pending" && !sub.utr_number);
+      
+      setAgentSubsWithUtr(withUtr);
+      setAgentSubsWithoutUtr(withoutUtr);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error fetching agent subscriptions",
+        description: error.message,
+      });
+    }
+  };
 
   const fetchPlans = async () => {
     try {
@@ -218,6 +265,90 @@ const Admin = () => {
     }
   };
 
+  const handleApproveAgent = async (subscriptionId: string, agentId: string) => {
+    try {
+      // Set expiry date to 1 week from now
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      // Update subscription
+      const { error: subError } = await supabase
+        .from("agent_subscriptions")
+        .update({ 
+          payment_status: "approved",
+          expires_at: expiresAt.toISOString(),
+        })
+        .eq("id", subscriptionId);
+
+      if (subError) throw subError;
+
+      // Add agent role
+      const { error: roleError } = await supabase
+        .from("user_roles")
+        .insert({
+          user_id: agentId,
+          role: "agent",
+        });
+
+      if (roleError && !roleError.message.includes("duplicate")) {
+        throw roleError;
+      }
+
+      toast({
+        title: "Agent approved",
+        description: "Agent subscription activated for 1 week.",
+      });
+
+      fetchAgentSubscriptions();
+    } catch (error: any) {
+      let errorMessage = "Failed to approve agent. Please try again.";
+      
+      if (error.message?.includes("network") || error.message?.includes("fetch")) {
+        errorMessage = "Network error. Please check your connection and try again.";
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      toast({
+        variant: "destructive",
+        title: "Error approving agent",
+        description: errorMessage,
+      });
+    }
+  };
+
+  const handleRejectAgent = async (subscriptionId: string) => {
+    try {
+      const { error } = await supabase
+        .from("agent_subscriptions")
+        .update({ payment_status: "rejected" })
+        .eq("id", subscriptionId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Agent subscription rejected",
+        description: "The subscription request has been rejected.",
+      });
+
+      fetchAgentSubscriptions();
+    } catch (error: any) {
+      let errorMessage = "Failed to reject subscription. Please try again.";
+      
+      if (error.message?.includes("network") || error.message?.includes("fetch")) {
+        errorMessage = "Network error. Please check your connection and try again.";
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      toast({
+        variant: "destructive",
+        title: "Error rejecting plan",
+        description: errorMessage,
+      });
+    }
+  };
+
   if (!isAdmin) {
     return null;
   }
@@ -235,26 +366,167 @@ const Admin = () => {
 
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
         {/* Summary Statistics */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="pb-3">
-              <CardDescription>Total Pending Plans</CardDescription>
+              <CardDescription>Architect Plans</CardDescription>
               <CardTitle className="text-3xl">{plansWithUtr.length + plansWithoutUtr.length}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-3">
+              <CardDescription>Agent Subscriptions</CardDescription>
+              <CardTitle className="text-3xl text-blue-600">{agentSubsWithUtr.length + agentSubsWithoutUtr.length}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-3">
               <CardDescription>UTRs Submitted</CardDescription>
-              <CardTitle className="text-3xl text-green-600">{plansWithUtr.length}</CardTitle>
+              <CardTitle className="text-3xl text-green-600">{plansWithUtr.length + agentSubsWithUtr.length}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-3">
               <CardDescription>Awaiting UTR</CardDescription>
-              <CardTitle className="text-3xl text-orange-600">{plansWithoutUtr.length}</CardTitle>
+              <CardTitle className="text-3xl text-orange-600">{plansWithoutUtr.length + agentSubsWithoutUtr.length}</CardTitle>
             </CardHeader>
           </Card>
         </div>
+
+        {/* Agent Subscriptions - UTR Submitted */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Agent Subscriptions - Pending Approval</CardTitle>
+            <CardDescription>
+              Review and approve agent subscription payments
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <p className="text-center text-muted-foreground py-8">Loading...</p>
+            ) : agentSubsWithUtr.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No agent subscriptions with UTR submitted</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">S.No</TableHead>
+                      <TableHead>Agent Name</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>UTR Number</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {agentSubsWithUtr.map((sub, index) => (
+                      <TableRow key={sub.id}>
+                        <TableCell className="font-medium text-muted-foreground">
+                          {index + 1}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {sub.profiles?.full_name || "Unknown"}
+                        </TableCell>
+                        <TableCell>{sub.profiles?.phone || "N/A"}</TableCell>
+                        <TableCell>₹{sub.amount}</TableCell>
+                        <TableCell>
+                          <code className="text-xs bg-muted px-2 py-1 rounded font-mono">
+                            {sub.utr_number || "N/A"}
+                          </code>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{sub.payment_status}</Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {new Date(sub.created_at).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell className="text-right space-x-2">
+                          <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() => handleApproveAgent(sub.id, sub.agent_id)}
+                            className="gap-1"
+                          >
+                            <Check className="h-4 w-4" />
+                            Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => handleRejectAgent(sub.id)}
+                            className="gap-1"
+                          >
+                            <X className="h-4 w-4" />
+                            Reject
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Agent Subscriptions - Awaiting UTR */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Agents - Awaiting UTR Submission</CardTitle>
+            <CardDescription>
+              Agent subscription requests pending payment verification
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <p className="text-center text-muted-foreground py-8">Loading...</p>
+            ) : agentSubsWithoutUtr.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No pending agent UTR submissions</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">S.No</TableHead>
+                      <TableHead>Agent Name</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>UTR Number</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Created</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {agentSubsWithoutUtr.map((sub, index) => (
+                      <TableRow key={sub.id}>
+                        <TableCell className="font-medium text-muted-foreground">
+                          {index + 1}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {sub.profiles?.full_name || "Unknown"}
+                        </TableCell>
+                        <TableCell>{sub.profiles?.phone || "N/A"}</TableCell>
+                        <TableCell>₹{sub.amount}</TableCell>
+                        <TableCell>
+                          <span className="text-xs text-muted-foreground italic">Not submitted</span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">Awaiting UTR</Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {new Date(sub.created_at).toLocaleString()}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* UTR Submitted - Ready for Approval */}
         <Card>

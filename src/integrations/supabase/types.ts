@@ -23,7 +23,8 @@ export type Database = {
           id: string
           payment_id: string | null
           payment_status: string
-          property_id: string
+          property_id: string | null
+          utr_number: string | null
         }
         Insert: {
           agent_id: string
@@ -33,7 +34,8 @@ export type Database = {
           id?: string
           payment_id?: string | null
           payment_status: string
-          property_id: string
+          property_id?: string | null
+          utr_number?: string | null
         }
         Update: {
           agent_id?: string
@@ -43,7 +45,8 @@ export type Database = {
           id?: string
           payment_id?: string | null
           payment_status?: string
-          property_id?: string
+          property_id?: string | null
+          utr_number?: string | null
         }
         Relationships: [
           {
