@@ -422,18 +422,24 @@ const Admin = () => {
 
       // Add agent role
       if (data.user) {
+        // Wait a moment for the profile to be created by the trigger
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
         const { error: roleError } = await supabase.from("user_roles").insert({
           user_id: data.user.id,
           role: "agent",
         });
 
-        if (roleError) throw roleError;
-      }
+        if (roleError && !roleError.message.includes("duplicate")) {
+          console.error("Role error:", roleError);
+          throw new Error(`Failed to assign agent role: ${roleError.message}`);
+        }
 
-      toast({
-        title: "Agent account created!",
-        description: `Login credentials: ${agentEmail} / ${agentPassword}`,
-      });
+        toast({
+          title: "Agent account created!",
+          description: `Login credentials: ${agentEmail} / ${agentPassword}`,
+        });
+      }
 
       // Reset form
       setAgentEmail("");
