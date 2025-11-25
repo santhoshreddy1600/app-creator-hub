@@ -4,12 +4,9 @@ import { NavigationBar } from "@/components/NavigationBar";
 import { PropertyCard } from "@/components/PropertyCard";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Briefcase, Clock } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Search, Briefcase } from "lucide-react";
 
 type Property = {
   id: string;
@@ -32,7 +29,6 @@ const AgentDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [propertyType, setPropertyType] = useState("all");
-  const [subscriptionExpiry, setSubscriptionExpiry] = useState<Date | null>(null);
   const [isAgent, setIsAgent] = useState(false);
 
   useEffect(() => {
@@ -61,26 +57,21 @@ const AgentDashboard = () => {
       .maybeSingle();
 
     if (!roles) {
-      toast({
-        variant: "destructive",
-        title: "Access denied",
-        description: "You need an active agent subscription.",
+      // Auto-assign agent role if not present
+      const { error: roleError } = await supabase.from("user_roles").insert({
+        user_id: session.user.id,
+        role: "agent",
       });
-      navigate("/agent-subscription");
-      return;
-    }
-
-    // Get subscription expiry date
-    const { data: subscription } = await supabase
-      .from("agent_subscriptions")
-      .select("expires_at")
-      .eq("agent_id", session.user.id)
-      .eq("payment_status", "approved")
-      .order("created_at", { ascending: false })
-      .maybeSingle();
-
-    if (subscription?.expires_at) {
-      setSubscriptionExpiry(new Date(subscription.expires_at));
+      
+      if (roleError && !roleError.message.includes("duplicate")) {
+        toast({
+          variant: "destructive",
+          title: "Access denied",
+          description: "Unable to verify agent access.",
+        });
+        navigate("/agent-auth");
+        return;
+      }
     }
 
     setIsAgent(true);
@@ -120,48 +111,18 @@ const AgentDashboard = () => {
     return matchesSearch && matchesType;
   });
 
-  const getDaysRemaining = () => {
-    if (!subscriptionExpiry) return null;
-    const now = new Date();
-    const diff = subscriptionExpiry.getTime() - now.getTime();
-    const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-    return days > 0 ? days : 0;
-  };
-
   if (!isAgent) {
     return null;
   }
-
-  const daysRemaining = getDaysRemaining();
 
   return (
     <div className="min-h-screen bg-background pb-20">
       <header className="sticky top-0 bg-background/95 backdrop-blur-sm border-b border-border z-40">
         <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <Briefcase className="h-6 w-6 text-primary" />
-              <h1 className="text-2xl font-bold">Agent Dashboard</h1>
-            </div>
-            {daysRemaining !== null && (
-              <Badge variant={daysRemaining < 2 ? "destructive" : "default"} className="gap-1">
-                <Clock className="h-3 w-3" />
-                {daysRemaining} days left
-              </Badge>
-            )}
+          <div className="flex items-center gap-3 mb-4">
+            <Briefcase className="h-6 w-6 text-primary" />
+            <h1 className="text-2xl font-bold">Agent Dashboard</h1>
           </div>
-
-          {/* Subscription Info Card */}
-          {subscriptionExpiry && (
-            <Card className="mb-4">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Active Subscription</CardTitle>
-                <CardDescription>
-                  Your agent access expires on {subscriptionExpiry.toLocaleDateString()}
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          )}
 
           {/* Search and Filters */}
           <div className="flex flex-col sm:flex-row gap-3">

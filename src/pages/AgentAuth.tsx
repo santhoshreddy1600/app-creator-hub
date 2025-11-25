@@ -28,16 +28,53 @@ const AgentAuth = () => {
   const { toast } = useToast();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    const checkSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
       if (session) {
-        // Already logged in, go to subscription page
-        navigate("/agent-subscription");
-      }
-    });
+        // Check if user already has agent role
+        const { data: roles } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", session.user.id)
+          .eq("role", "agent")
+          .maybeSingle();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+        if (roles) {
+          navigate("/agent-dashboard");
+        } else {
+          // Add agent role automatically
+          const { error } = await supabase.from("user_roles").insert({
+            user_id: session.user.id,
+            role: "agent",
+          });
+          
+          if (error && !error.message.includes("duplicate")) {
+            toast({
+              variant: "destructive",
+              title: "Error",
+              description: "Failed to assign agent role.",
+            });
+          } else {
+            navigate("/agent-dashboard");
+          }
+        }
+      }
+    };
+
+    checkSession();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session) {
-        navigate("/agent-subscription");
+        // Add agent role automatically
+        const { error } = await supabase.from("user_roles").insert({
+          user_id: session.user.id,
+          role: "agent",
+        });
+        
+        // Ignore duplicate errors
+        if (!error || error.message.includes("duplicate")) {
+          navigate("/agent-dashboard");
+        }
       }
     });
 
@@ -76,7 +113,7 @@ const AgentAuth = () => {
           throw new Error("Please fill in all fields");
         }
 
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -84,15 +121,28 @@ const AgentAuth = () => {
               phone,
               full_name: fullName,
             },
-            emailRedirectTo: `${window.location.origin}/agent-subscription`,
+            emailRedirectTo: `${window.location.origin}/agent-dashboard`,
           },
         });
 
         if (error) throw error;
 
+        // Add agent role automatically
+        if (data.user) {
+          const { error: roleError } = await supabase.from("user_roles").insert({
+            user_id: data.user.id,
+            role: "agent",
+          });
+          
+          // Ignore duplicate errors
+          if (roleError && !roleError.message.includes("duplicate")) {
+            console.error("Failed to assign agent role:", roleError);
+          }
+        }
+
         toast({
           title: "Account created!",
-          description: "Redirecting to subscription page...",
+          description: "Redirecting to agent dashboard...",
         });
       }
     } catch (error: any) {
@@ -186,13 +236,27 @@ const AgentAuth = () => {
 
         if (sessionError) throw sessionError;
 
+        // Add agent role automatically
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { error: roleError } = await supabase.from("user_roles").insert({
+            user_id: user.id,
+            role: "agent",
+          });
+          
+          // Ignore duplicate errors
+          if (roleError && !roleError.message.includes("duplicate")) {
+            console.error("Failed to assign agent role:", roleError);
+          }
+        }
+
         toast({
           title: "Success!",
-          description: "Redirecting to subscription page...",
+          description: "Redirecting to agent dashboard...",
         });
 
         setTimeout(() => {
-          navigate("/agent-subscription");
+          navigate("/agent-dashboard");
         }, 500);
       } else {
         throw new Error("Failed to establish session");
