@@ -540,6 +540,10 @@ export type Database = {
     Functions: {
       add_agent_role: { Args: never; Returns: undefined }
       add_seller_role: { Args: never; Returns: undefined }
+      admin_add_agent_role: {
+        Args: { target_user_id: string }
+        Returns: undefined
+      }
       cleanup_expired_otps: { Args: never; Returns: undefined }
       has_role: {
         Args: {

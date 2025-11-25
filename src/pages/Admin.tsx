@@ -419,12 +419,11 @@ const Admin = () => {
         // Wait a moment for the profile to be created by the trigger
         await new Promise(resolve => setTimeout(resolve, 1000));
         
-        const { error: roleError } = await supabase.from("user_roles").insert({
-          user_id: data.user.id,
-          role: "agent",
+        const { error: roleError } = await supabase.rpc("admin_add_agent_role", {
+          target_user_id: data.user.id
         });
 
-        if (roleError && !roleError.message.includes("duplicate")) {
+        if (roleError) {
           console.error("Role error:", roleError);
           throw new Error(`Failed to assign agent role: ${roleError.message}`);
         }
