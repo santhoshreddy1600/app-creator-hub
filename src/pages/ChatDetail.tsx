@@ -19,8 +19,15 @@ const ChatDetail = () => {
   useEffect(() => {
     fetchChat();
     fetchMessages();
-    subscribeToMessages();
     getCurrentUser();
+
+    const channel = subscribeToMessages();
+
+    return () => {
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
+    };
   }, [id]);
 
   useEffect(() => {
@@ -78,7 +85,7 @@ const ChatDetail = () => {
 
   const subscribeToMessages = () => {
     const channel = supabase
-      .channel(`messages:${id}`)
+      .channel(`messages_${id}`)
       .on(
         'postgres_changes',
         {
@@ -93,9 +100,7 @@ const ChatDetail = () => {
       )
       .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return channel;
   };
 
   const scrollToBottom = () => {

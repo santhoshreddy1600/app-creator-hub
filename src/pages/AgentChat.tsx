@@ -31,6 +31,8 @@ const AgentChat = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let channel: any = null;
+
     const init = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -73,7 +75,7 @@ const AgentChat = () => {
           }
 
           await fetchMessages(adminChatId);
-          setupRealtimeSubscription(adminChatId);
+          channel = setupRealtimeSubscription(adminChatId);
           setLoading(false);
           return;
         }
@@ -97,13 +99,20 @@ const AgentChat = () => {
         return;
       }
 
-      await initializeChat(session.user.id);
+      channel = await initializeChat(session.user.id);
     };
 
     init();
+
+    return () => {
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
+    };
   }, [navigate, toast, adminChatId]);
 
   const initializeChat = async (userId: string) => {
+    let channel: any = null;
     try {
       // Check if chat exists
       const { data: existingChat, error: chatError } = await supabase
@@ -134,7 +143,7 @@ const AgentChat = () => {
 
       setChatId(currentChatId);
       await fetchMessages(currentChatId);
-      setupRealtimeSubscription(currentChatId);
+      channel = setupRealtimeSubscription(currentChatId);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -144,6 +153,8 @@ const AgentChat = () => {
     } finally {
       setLoading(false);
     }
+
+    return channel;
   };
 
   const fetchMessages = async (chatId: string) => {
@@ -167,7 +178,7 @@ const AgentChat = () => {
 
   const setupRealtimeSubscription = (chatId: string) => {
     const channel = supabase
-      .channel('agent_admin_messages')
+      .channel(`agent_admin_messages_${chatId}`)
       .on(
         'postgres_changes',
         {
@@ -178,13 +189,15 @@ const AgentChat = () => {
         },
         (payload) => {
           setMessages((prev) => [...prev, payload.new as Message]);
+          // Scroll to bottom when new message arrives
+          setTimeout(() => {
+            messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+          }, 100);
         }
       )
       .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return channel;
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
