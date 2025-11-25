@@ -102,7 +102,7 @@ const AgentAuth = () => {
 
       toast({
         title: "Welcome back!",
-        description: "Redirecting to agent dashboard...",
+        description: "Redirecting to home...",
       });
     } catch (error: any) {
       toast({
