@@ -400,6 +400,21 @@ const Admin = () => {
     setCreatingAgent(true);
 
     try {
+      // Check if email or phone already exists
+      const { data: existingProfiles, error: checkError } = await supabase
+        .from("profiles")
+        .select("phone")
+        .eq("phone", agentPhone)
+        .maybeSingle();
+
+      if (checkError && checkError.code !== 'PGRST116') {
+        throw checkError;
+      }
+
+      if (existingProfiles) {
+        throw new Error("An agent with this phone number already exists. Please use a different phone number.");
+      }
+
       // Create auth user
       const { data, error } = await supabase.auth.signUp({
         email: agentEmail,
@@ -412,7 +427,12 @@ const Admin = () => {
         },
       });
 
-      if (error) throw error;
+      if (error) {
+        if (error.message.includes("already registered")) {
+          throw new Error("This email is already registered. Please use a different email.");
+        }
+        throw error;
+      }
 
       // Add agent role
       if (data.user) {
