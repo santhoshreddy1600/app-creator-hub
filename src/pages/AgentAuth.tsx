@@ -58,14 +58,12 @@ const AgentAuth = () => {
 
     checkSession();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) {
-        // Add agent role using secure function
-        const { error } = await supabase.rpc("add_agent_role");
-        
-        if (!error) {
+        // Defer navigation to avoid deadlock
+        setTimeout(() => {
           navigate("/agent-chat");
-        }
+        }, 0);
       }
     });
 
@@ -94,12 +92,17 @@ const AgentAuth = () => {
 
       if (error) throw error;
 
+      // Add agent role after successful login (outside auth callback)
+      setTimeout(async () => {
+        await supabase.rpc("add_agent_role");
+      }, 0);
+
       toast({
         title: "Welcome back!",
         description: "Redirecting to chat...",
       });
       
-      // Explicitly navigate after successful login
+      // Navigate after successful login
       setTimeout(() => {
         navigate("/agent-chat");
       }, 500);
