@@ -453,8 +453,38 @@ const Admin = () => {
     }
   };
 
-  const handleContactAgent = (phone: string) => {
-    window.open(`https://wa.me/91${phone.replace(/\D/g, '')}`, "_blank");
+  const handleChatWithAgent = async (agentId: string) => {
+    try {
+      // Check if chat already exists
+      const { data: existingChat } = await supabase
+        .from("agent_admin_chats")
+        .select("id")
+        .eq("agent_id", agentId)
+        .maybeSingle();
+
+      if (existingChat) {
+        // Navigate to existing chat
+        navigate(`/agent-chat?chatId=${existingChat.id}`);
+      } else {
+        // Create new chat
+        const { data: newChat, error } = await supabase
+          .from("agent_admin_chats")
+          .insert({ agent_id: agentId })
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        // Navigate to new chat
+        navigate(`/agent-chat?chatId=${newChat.id}`);
+      }
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error opening chat",
+        description: error.message,
+      });
+    }
   };
 
   const handleCreatePost = async (e: React.FormEvent) => {
@@ -782,11 +812,11 @@ const Admin = () => {
                         <TableCell className="text-right">
                           <Button
                             size="sm"
-                            onClick={() => handleContactAgent(agent.phone)}
-                            className="gap-1 bg-[#25d366] hover:bg-[#20bd5a]"
+                            onClick={() => handleChatWithAgent(agent.id)}
+                            className="gap-1"
                           >
                             <MessageCircle className="h-4 w-4" />
-                            Contact on WhatsApp
+                            Open Chat
                           </Button>
                         </TableCell>
                       </TableRow>
