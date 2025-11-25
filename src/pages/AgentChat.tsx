@@ -240,7 +240,7 @@ const AgentChat = () => {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => navigate(isAdmin ? "/admin" : "/agent-home")}
+          onClick={() => navigate(isAdmin ? "/admin" : "/agent-chat")}
           className="text-white hover:bg-white/10"
         >
           <ArrowLeft className="h-5 w-5" />
@@ -266,7 +266,9 @@ const AgentChat = () => {
           <div className="flex items-center justify-center h-full">
             <div className="text-center text-gray-400">
               <p>No messages yet</p>
-              <p className="text-sm mt-2">Start the conversation with admin</p>
+              <p className="text-sm mt-2">
+                {isAdmin ? "Start chatting with the agent" : "Start the conversation with admin"}
+              </p>
             </div>
           </div>
         ) : (
