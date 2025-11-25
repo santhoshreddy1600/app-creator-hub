@@ -142,7 +142,7 @@ const AgentSubscription = () => {
       });
 
       setTimeout(() => {
-        navigate("/");
+        navigate("/agent-dashboard");
       }, 2000);
     } catch (error: any) {
       toast({
@@ -169,8 +169,8 @@ const AgentSubscription = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => navigate("/")} className="w-full">
-              Go to Home
+            <Button onClick={() => navigate("/agent-dashboard")} className="w-full">
+              Go to Agent Dashboard
             </Button>
           </CardContent>
         </Card>
