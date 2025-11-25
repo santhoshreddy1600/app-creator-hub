@@ -544,6 +544,7 @@ export type Database = {
         Args: { target_user_id: string }
         Returns: undefined
       }
+      bootstrap_admin_role: { Args: never; Returns: undefined }
       cleanup_expired_otps: { Args: never; Returns: undefined }
       has_role: {
         Args: {

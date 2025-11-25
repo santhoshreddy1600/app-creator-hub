@@ -105,6 +105,13 @@ const Admin = () => {
         return;
       }
 
+      // Try to bootstrap admin role for current user
+      const { error: bootstrapError } = await supabase.rpc("bootstrap_admin_role");
+      
+      if (bootstrapError) {
+        console.log("Bootstrap admin role result:", bootstrapError);
+      }
+
       // Check if user has admin role
       const { data: roles, error } = await supabase
         .from("user_roles")
@@ -117,7 +124,7 @@ const Admin = () => {
         toast({
           variant: "destructive",
           title: "Access denied",
-          description: "You don't have admin permissions.",
+          description: "You don't have admin permissions. Please contact support to get admin access.",
         });
         navigate("/");
         return;
