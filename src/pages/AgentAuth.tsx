@@ -98,12 +98,34 @@ const AgentAuth = () => {
     setLoading(true);
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { error, data } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
       if (error) throw error;
+
+      // Check if user is admin
+      if (data?.user) {
+        const { data: adminRole } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", data.user.id)
+          .eq("role", "admin")
+          .maybeSingle();
+
+        if (adminRole) {
+          toast({
+            title: "Welcome Admin!",
+            description: "Redirecting to admin chats...",
+          });
+          
+          setTimeout(() => {
+            navigate("/admin-chats");
+          }, 500);
+          return;
+        }
+      }
 
       // Add agent role after successful login (outside auth callback)
       setTimeout(async () => {
