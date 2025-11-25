@@ -182,7 +182,7 @@ const AgentSubscription = () => {
     <div className="min-h-screen bg-muted">
       <header className="sticky top-0 bg-background/95 backdrop-blur-sm border-b border-border z-40">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/auth")}>
+          <Button variant="ghost" size="icon" onClick={() => navigate("/agent-auth")}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <h1 className="text-xl font-bold">Agent Subscription</h1>
