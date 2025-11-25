@@ -51,6 +51,8 @@ type SitePost = {
 const Admin = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  
+  // State management
   const [plansWithUtr, setPlansWithUtr] = useState<ArchitectPlan[]>([]);
   const [plansWithoutUtr, setPlansWithoutUtr] = useState<ArchitectPlan[]>([]);
   const [loading, setLoading] = useState(true);
