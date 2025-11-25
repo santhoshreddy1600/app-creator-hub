@@ -126,15 +126,9 @@ const Admin = () => {
       setIsAdmin(true);
       
       // Also give admin the agent role so they can see agent interface
-      const { error: agentRoleError } = await supabase
-        .from("user_roles")
-        .insert({
-          user_id: session.user.id,
-          role: "agent",
-        });
+      const { error: agentRoleError } = await supabase.rpc("add_agent_role");
       
-      // Ignore duplicate errors
-      if (agentRoleError && !agentRoleError.message.includes("duplicate")) {
+      if (agentRoleError) {
         console.error("Failed to assign agent role to admin:", agentRoleError);
       }
       

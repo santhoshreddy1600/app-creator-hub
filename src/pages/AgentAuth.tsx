@@ -39,13 +39,11 @@ const AgentAuth = () => {
         if (roles) {
           navigate("/agent-chat");
         } else {
-          // Add agent role automatically
-          const { error } = await supabase.from("user_roles").insert({
-            user_id: session.user.id,
-            role: "agent",
-          });
+          // Add agent role using secure function
+          const { error } = await supabase.rpc("add_agent_role");
           
-          if (error && !error.message.includes("duplicate")) {
+          if (error) {
+            console.error("Failed to assign agent role:", error);
             toast({
               variant: "destructive",
               title: "Error",
@@ -62,14 +60,10 @@ const AgentAuth = () => {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session) {
-        // Add agent role automatically
-        const { error } = await supabase.from("user_roles").insert({
-          user_id: session.user.id,
-          role: "agent",
-        });
+        // Add agent role using secure function
+        const { error } = await supabase.rpc("add_agent_role");
         
-        // Ignore duplicate errors
-        if (!error || error.message.includes("duplicate")) {
+        if (!error) {
           navigate("/agent-chat");
         }
       }

@@ -538,6 +538,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_agent_role: { Args: never; Returns: undefined }
       add_seller_role: { Args: never; Returns: undefined }
       cleanup_expired_otps: { Args: never; Returns: undefined }
       has_role: {
