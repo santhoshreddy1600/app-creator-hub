@@ -104,6 +104,11 @@ const AgentAuth = () => {
         title: "Welcome back!",
         description: "Redirecting to chat...",
       });
+      
+      // Explicitly navigate after successful login
+      setTimeout(() => {
+        navigate("/agent-chat");
+      }, 500);
     } catch (error: any) {
       toast({
         variant: "destructive",
