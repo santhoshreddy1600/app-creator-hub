@@ -37,7 +37,7 @@ const AgentAuth = () => {
           .maybeSingle();
 
         if (roles) {
-          navigate("/agent-home");
+          navigate("/agent-chat");
         } else {
           // Add agent role automatically
           const { error } = await supabase.from("user_roles").insert({
@@ -52,7 +52,7 @@ const AgentAuth = () => {
               description: "Failed to assign agent role.",
             });
           } else {
-            navigate("/agent-home");
+            navigate("/agent-chat");
           }
         }
       }
@@ -70,7 +70,7 @@ const AgentAuth = () => {
         
         // Ignore duplicate errors
         if (!error || error.message.includes("duplicate")) {
-          navigate("/agent-home");
+          navigate("/agent-chat");
         }
       }
     });
@@ -102,7 +102,7 @@ const AgentAuth = () => {
 
       toast({
         title: "Welcome back!",
-        description: "Redirecting to home...",
+        description: "Redirecting to chat...",
       });
     } catch (error: any) {
       toast({

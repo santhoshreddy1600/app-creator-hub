@@ -48,6 +48,18 @@ type SitePost = {
   created_at: string;
 };
 
+type AgentChat = {
+  id: string;
+  agent_id: string;
+  last_message: string | null;
+  last_message_at: string;
+  created_at: string;
+  profiles: {
+    full_name: string | null;
+    phone: string;
+  } | null;
+};
+
 const Admin = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -75,6 +87,10 @@ const Admin = () => {
   const [creatingPost, setCreatingPost] = useState(false);
   const [sitePosts, setSitePosts] = useState<SitePost[]>([]);
   const [loadingPosts, setLoadingPosts] = useState(false);
+  
+  // Agent chats state
+  const [agentChats, setAgentChats] = useState<AgentChat[]>([]);
+  const [loadingChats, setLoadingChats] = useState(false);
 
   useEffect(() => {
     const checkAdminAccess = async () => {
@@ -125,6 +141,7 @@ const Admin = () => {
       fetchPlans();
       fetchAgents();
       fetchSitePosts();
+      fetchAgentChats();
     };
 
     checkAdminAccess();
@@ -219,6 +236,56 @@ const Admin = () => {
       });
     } finally {
       setLoadingPosts(false);
+    }
+  };
+
+  const fetchAgentChats = async () => {
+    setLoadingChats(true);
+    try {
+      const { data: chatsData, error: chatsError } = await supabase
+        .from("agent_admin_chats")
+        .select("*")
+        .order("last_message_at", { ascending: false });
+
+      if (chatsError) throw chatsError;
+
+      if (!chatsData || chatsData.length === 0) {
+        setAgentChats([]);
+        return;
+      }
+
+      // Get agent IDs
+      const agentIds = chatsData.map(chat => chat.agent_id);
+
+      // Fetch profiles for all agents
+      const { data: profilesData, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, full_name, phone")
+        .in("id", agentIds);
+
+      if (profilesError) throw profilesError;
+
+      // Combine chats with profiles
+      const chatsWithProfiles = chatsData.map(chat => {
+        const profile = profilesData?.find(p => p.id === chat.agent_id);
+        return {
+          ...chat,
+          profiles: profile ? {
+            full_name: profile.full_name,
+            phone: profile.phone
+          } : null
+        };
+      });
+
+      setAgentChats(chatsWithProfiles);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error fetching agent chats",
+        description: error.message,
+      });
+    } finally {
+      setLoadingChats(false);
     }
   };
 
@@ -469,11 +536,11 @@ const Admin = () => {
             <Button 
               variant="outline" 
               size="sm" 
-              onClick={() => navigate("/agent-home")}
+              onClick={() => navigate("/agent-chat")}
               className="gap-2"
             >
               <MessageCircle className="h-4 w-4" />
-              View Agent Interface
+              Agent Chats
             </Button>
           </div>
         </div>
@@ -481,7 +548,13 @@ const Admin = () => {
 
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
         {/* Summary Statistics */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardDescription>Agent Chats</CardDescription>
+              <CardTitle className="text-3xl text-green-600">{agentChats.length}</CardTitle>
+            </CardHeader>
+          </Card>
           <Card>
             <CardHeader className="pb-3">
               <CardDescription>Site Posts</CardDescription>
@@ -507,6 +580,58 @@ const Admin = () => {
             </CardHeader>
           </Card>
         </div>
+
+        {/* Agent Chats */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <MessageCircle className="h-5 w-5" />
+              <CardTitle>Agent Chats</CardTitle>
+            </div>
+            <CardDescription>
+              View and respond to messages from agents
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loadingChats ? (
+              <p className="text-center text-muted-foreground py-8">Loading chats...</p>
+            ) : agentChats.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No active chats yet</p>
+            ) : (
+              <div className="space-y-2">
+                {agentChats.map((chat) => (
+                  <div
+                    key={chat.id}
+                    onClick={() => navigate(`/agent-chat?chatId=${chat.id}`)}
+                    className="p-4 bg-muted/50 rounded-lg cursor-pointer hover:bg-muted transition-colors"
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-start gap-3">
+                        <Avatar className="h-10 w-10">
+                          <AvatarFallback className="bg-primary text-primary-foreground">
+                            {chat.profiles?.full_name?.charAt(0).toUpperCase() || "A"}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="font-semibold">{chat.profiles?.full_name || "Agent"}</p>
+                          <p className="text-sm text-muted-foreground">{chat.profiles?.phone}</p>
+                          {chat.last_message && (
+                            <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
+                              {chat.last_message}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(chat.last_message_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Post Site Details for Agents */}
         <Card>

@@ -76,8 +76,8 @@ const AgentHome = () => {
   };
 
   const handleContactAdmin = () => {
-    // Redirect to WhatsApp or chat page
-    window.open("https://wa.me/919550160332", "_blank");
+    // Redirect to agent chat instead of WhatsApp
+    navigate("/agent-chat");
   };
 
   const formatTime = (dateString: string) => {

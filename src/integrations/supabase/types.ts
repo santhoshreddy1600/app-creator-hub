@@ -14,6 +14,65 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_admin_chats: {
+        Row: {
+          agent_id: string
+          created_at: string | null
+          id: string
+          last_message: string | null
+          last_message_at: string | null
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string | null
+          id?: string
+          last_message?: string | null
+          last_message_at?: string | null
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string | null
+          id?: string
+          last_message?: string | null
+          last_message_at?: string | null
+        }
+        Relationships: []
+      }
+      agent_admin_messages: {
+        Row: {
+          chat_id: string
+          created_at: string | null
+          id: string
+          is_read: boolean | null
+          message: string
+          sender_id: string
+        }
+        Insert: {
+          chat_id: string
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          message: string
+          sender_id: string
+        }
+        Update: {
+          chat_id?: string
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          message?: string
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_admin_messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "agent_admin_chats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_subscriptions: {
         Row: {
           agent_id: string
