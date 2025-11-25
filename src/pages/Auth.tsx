@@ -227,7 +227,7 @@ const Auth = () => {
       <div className="absolute top-4 right-4">
         <Button 
           variant="outline" 
-          onClick={() => navigate("/agent-subscription")}
+          onClick={() => navigate("/agent-auth")}
           className="gap-2"
         >
           Become an Agent
