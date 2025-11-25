@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Check, X, UserPlus } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ArrowLeft, Check, X, UserPlus, MessageCircle, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,6 +30,14 @@ type ArchitectPlan = {
   } | null;
 };
 
+type AgentProfile = {
+  id: string;
+  full_name: string | null;
+  phone: string;
+  avatar_url: string | null;
+  created_at: string;
+};
+
 const Admin = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -43,6 +52,10 @@ const Admin = () => {
   const [agentPhone, setAgentPhone] = useState("");
   const [agentName, setAgentName] = useState("");
   const [creatingAgent, setCreatingAgent] = useState(false);
+  
+  // Agents list state
+  const [agents, setAgents] = useState<AgentProfile[]>([]);
+  const [loadingAgents, setLoadingAgents] = useState(false);
 
   useEffect(() => {
     const checkAdminAccess = async () => {
@@ -77,6 +90,7 @@ const Admin = () => {
 
       setIsAdmin(true);
       fetchPlans();
+      fetchAgents();
     };
 
     checkAdminAccess();
@@ -112,6 +126,44 @@ const Admin = () => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchAgents = async () => {
+    setLoadingAgents(true);
+    try {
+      // Get all users with agent role
+      const { data: agentRoles, error: rolesError } = await supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "agent");
+
+      if (rolesError) throw rolesError;
+
+      if (!agentRoles || agentRoles.length === 0) {
+        setAgents([]);
+        return;
+      }
+
+      // Get profiles for all agents
+      const agentIds = agentRoles.map(role => role.user_id);
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("*")
+        .in("id", agentIds)
+        .order("created_at", { ascending: false });
+
+      if (profilesError) throw profilesError;
+
+      setAgents(profiles || []);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error fetching agents",
+        description: error.message,
+      });
+    } finally {
+      setLoadingAgents(false);
     }
   };
 
@@ -266,6 +318,9 @@ const Admin = () => {
       setAgentPassword("");
       setAgentPhone("");
       setAgentName("");
+      
+      // Refresh agents list
+      fetchAgents();
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -275,6 +330,10 @@ const Admin = () => {
     } finally {
       setCreatingAgent(false);
     }
+  };
+
+  const handleContactAgent = (phone: string) => {
+    window.open(`https://wa.me/91${phone.replace(/\D/g, '')}`, "_blank");
   };
 
   if (!isAdmin) {
@@ -294,7 +353,13 @@ const Admin = () => {
 
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
         {/* Summary Statistics */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardDescription>Total Agents</CardDescription>
+              <CardTitle className="text-3xl text-blue-600">{agents.length}</CardTitle>
+            </CardHeader>
+          </Card>
           <Card>
             <CardHeader className="pb-3">
               <CardDescription>Total Pending Plans</CardDescription>
@@ -314,6 +379,74 @@ const Admin = () => {
             </CardHeader>
           </Card>
         </div>
+
+        {/* Agents Management */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              <CardTitle>All Agents</CardTitle>
+            </div>
+            <CardDescription>
+              View and contact all registered agents
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loadingAgents ? (
+              <p className="text-center text-muted-foreground py-8">Loading agents...</p>
+            ) : agents.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No agents registered yet</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">S.No</TableHead>
+                      <TableHead>Agent</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Joined</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {agents.map((agent, index) => (
+                      <TableRow key={agent.id}>
+                        <TableCell className="font-medium text-muted-foreground">
+                          {index + 1}
+                        </TableCell>
+                        <TableCell>
+                          <Avatar className="h-10 w-10">
+                            <AvatarFallback className="bg-primary text-primary-foreground">
+                              {agent.full_name?.charAt(0).toUpperCase() || "A"}
+                            </AvatarFallback>
+                          </Avatar>
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {agent.full_name || "N/A"}
+                        </TableCell>
+                        <TableCell>{agent.phone}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {new Date(agent.created_at).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            onClick={() => handleContactAgent(agent.phone)}
+                            className="gap-1 bg-[#25d366] hover:bg-[#20bd5a]"
+                          >
+                            <MessageCircle className="h-4 w-4" />
+                            Contact on WhatsApp
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Create Agent Account */}
         <Card>
