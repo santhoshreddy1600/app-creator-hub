@@ -20,7 +20,47 @@ const AgentSubscription = () => {
 
   useEffect(() => {
     checkUserAndSubscription();
+    setupRealtimeSubscription();
   }, []);
+
+  const setupRealtimeSubscription = () => {
+    const channel = supabase
+      .channel('agent-subscription-updates')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'agent_subscriptions',
+        },
+        (payload) => {
+          const updatedSubscription = payload.new as any;
+          
+          // If subscription is approved, redirect to agent dashboard
+          if (updatedSubscription.payment_status === 'approved') {
+            toast({
+              title: "Subscription Approved!",
+              description: "Welcome to the agent dashboard. Redirecting...",
+            });
+            
+            setTimeout(() => {
+              navigate('/agent-dashboard');
+            }, 1500);
+          } else if (updatedSubscription.payment_status === 'rejected') {
+            toast({
+              variant: "destructive",
+              title: "Subscription Rejected",
+              description: "Your subscription request was rejected. Please contact support.",
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  };
 
   const checkUserAndSubscription = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -139,11 +179,12 @@ const AgentSubscription = () => {
           userId: currentUser?.id,
           type: "agent",
         },
+      }).catch(() => {
+        // Ignore notification errors, don't block the flow
       });
 
-      setTimeout(() => {
-        navigate("/agent-dashboard");
-      }, 2000);
+      // Don't navigate, wait for admin approval via realtime
+      // User will see a message that their payment is under review
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -155,27 +196,15 @@ const AgentSubscription = () => {
     }
   };
 
+  // Auto redirect if already has active subscription
+  useEffect(() => {
+    if (hasActiveSubscription) {
+      navigate('/agent-dashboard');
+    }
+  }, [hasActiveSubscription, navigate]);
+
   if (hasActiveSubscription) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-muted p-4">
-        <Card className="w-full max-w-md text-center">
-          <CardHeader>
-            <div className="flex justify-center mb-4">
-              <CheckCircle className="h-16 w-16 text-green-600" />
-            </div>
-            <CardTitle>You're Already an Agent!</CardTitle>
-            <CardDescription>
-              You have an active agent subscription. Start exploring properties!
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button onClick={() => navigate("/agent-dashboard")} className="w-full">
-              Go to Agent Dashboard
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return null; // Will redirect, so show nothing
   }
 
   return (
@@ -198,6 +227,20 @@ const AgentSubscription = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            {/* Pending Approval Message */}
+            {subscriptionId && utrNumber && (
+              <Card className="border-orange-500/50 bg-orange-50 dark:bg-orange-950/20">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base text-orange-700 dark:text-orange-300">
+                    ⏳ Awaiting Admin Approval
+                  </CardTitle>
+                  <CardDescription className="text-orange-600 dark:text-orange-400">
+                    Your UTR has been submitted successfully. You'll be automatically redirected to the agent dashboard once an admin approves your subscription. This usually takes a few minutes.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            )}
+            
             {/* Payment QR Code */}
             <div className="bg-muted/50 p-6 rounded-lg text-center space-y-4">
               <h3 className="font-semibold text-lg">Step 1: Make Payment</h3>
