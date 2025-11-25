@@ -412,8 +412,8 @@ const Admin = () => {
         password: agentPassword,
         options: {
           data: {
-            phone: agentPhone,
-            full_name: agentName,
+            phone: agentPhone || "",
+            full_name: agentName || "Agent",
           },
         },
       });
