@@ -7,14 +7,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Briefcase } from "lucide-react";
+import { ArrowLeft, Briefcase, Phone } from "lucide-react";
 
 const AgentAuth = () => {
-  const [isLogin, setIsLogin] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [phone, setPhone] = useState("");
-  const [fullName, setFullName] = useState("");
   const [loading, setLoading] = useState(false);
   
   // OTP state
@@ -96,55 +93,17 @@ const AgentAuth = () => {
     setLoading(true);
 
     try {
-      if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-        if (error) throw error;
+      if (error) throw error;
 
-        toast({
-          title: "Welcome back!",
-          description: "Redirecting to subscription page...",
-        });
-      } else {
-        if (!phone || !fullName) {
-          throw new Error("Please fill in all fields");
-        }
-
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              phone,
-              full_name: fullName,
-            },
-            emailRedirectTo: `${window.location.origin}/agent-dashboard`,
-          },
-        });
-
-        if (error) throw error;
-
-        // Add agent role automatically
-        if (data.user) {
-          const { error: roleError } = await supabase.from("user_roles").insert({
-            user_id: data.user.id,
-            role: "agent",
-          });
-          
-          // Ignore duplicate errors
-          if (roleError && !roleError.message.includes("duplicate")) {
-            console.error("Failed to assign agent role:", roleError);
-          }
-        }
-
-        toast({
-          title: "Account created!",
-          description: "Redirecting to agent dashboard...",
-        });
-      }
+      toast({
+        title: "Welcome back!",
+        description: "Redirecting to agent dashboard...",
+      });
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -274,6 +233,13 @@ const AgentAuth = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted p-4">
+      <div className="absolute top-4 right-4 flex items-center gap-2 text-sm text-muted-foreground bg-background/80 backdrop-blur-sm px-4 py-2 rounded-full border">
+        <Phone className="h-4 w-4" />
+        <span>Become an agent:</span>
+        <a href="tel:9550160332" className="font-semibold text-foreground hover:underline">
+          9550160332
+        </a>
+      </div>
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-2">
           <Button 
@@ -290,12 +256,10 @@ const AgentAuth = () => {
             </div>
           </div>
           <CardTitle className="text-2xl text-center">
-            {isLogin ? "Agent Login" : "Become an Agent"}
+            Agent Login
           </CardTitle>
           <CardDescription className="text-center">
-            {isLogin 
-              ? "Sign in to access your agent dashboard" 
-              : "Sign up to start listing properties and earning commissions"}
+            Sign in to access your agent dashboard
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -307,31 +271,6 @@ const AgentAuth = () => {
             
             <TabsContent value="email" className="space-y-4">
               <form onSubmit={handleAuth} className="space-y-4">
-                {!isLogin && (
-                  <>
-                    <div className="space-y-2">
-                      <Label htmlFor="fullName">Full Name</Label>
-                      <Input
-                        id="fullName"
-                        placeholder="Enter your full name"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        required={!isLogin}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number</Label>
-                      <Input
-                        id="phone"
-                        type="tel"
-                        placeholder="Enter your phone number"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        required={!isLogin}
-                      />
-                    </div>
-                  </>
-                )}
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
                   <Input
@@ -355,20 +294,9 @@ const AgentAuth = () => {
                   />
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? "Loading..." : isLogin ? "Sign In" : "Sign Up"}
+                  {loading ? "Loading..." : "Sign In"}
                 </Button>
               </form>
-              <div className="mt-4 text-center text-sm">
-                <button
-                  type="button"
-                  onClick={() => setIsLogin(!isLogin)}
-                  className="text-primary hover:underline"
-                >
-                  {isLogin
-                    ? "Don't have an account? Sign up"
-                    : "Already have an account? Sign in"}
-                </button>
-              </div>
             </TabsContent>
             
             <TabsContent value="otp" className="space-y-4">
