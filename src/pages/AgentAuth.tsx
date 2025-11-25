@@ -37,7 +37,7 @@ const AgentAuth = () => {
           .maybeSingle();
 
         if (roles) {
-          navigate("/agent-dashboard");
+          navigate("/agent-home");
         } else {
           // Add agent role automatically
           const { error } = await supabase.from("user_roles").insert({
@@ -52,7 +52,7 @@ const AgentAuth = () => {
               description: "Failed to assign agent role.",
             });
           } else {
-            navigate("/agent-dashboard");
+            navigate("/agent-home");
           }
         }
       }
@@ -70,7 +70,7 @@ const AgentAuth = () => {
         
         // Ignore duplicate errors
         if (!error || error.message.includes("duplicate")) {
-          navigate("/agent-dashboard");
+          navigate("/agent-home");
         }
       }
     });
