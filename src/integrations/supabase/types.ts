@@ -418,6 +418,36 @@ export type Database = {
           },
         ]
       }
+      site_posts: {
+        Row: {
+          created_at: string | null
+          description: string
+          id: string
+          location: string
+          price: string
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          description: string
+          id?: string
+          location: string
+          price: string
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          description?: string
+          id?: string
+          location?: string
+          price?: string
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
