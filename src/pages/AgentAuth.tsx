@@ -28,6 +28,19 @@ const AgentAuth = () => {
     const checkSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
+        // Check if user has admin role first
+        const { data: adminRole } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", session.user.id)
+          .eq("role", "admin")
+          .maybeSingle();
+
+        if (adminRole) {
+          navigate("/admin-chats");
+          return;
+        }
+
         // Check if user already has agent role
         const { data: roles } = await supabase
           .from("user_roles")
@@ -62,13 +75,13 @@ const AgentAuth = () => {
       if (session) {
         // Defer navigation to avoid deadlock
         setTimeout(() => {
-          navigate("/agent-chat");
+          checkSession();
         }, 0);
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [navigate]);
+  }, [navigate, toast]);
 
   // Countdown timer effect
   useEffect(() => {
