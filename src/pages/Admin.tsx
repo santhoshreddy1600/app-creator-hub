@@ -7,11 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Check, X, UserPlus, MessageCircle, Users, Megaphone, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, X, UserPlus, MessageCircle, Users, Megaphone, Trash2, Download } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import * as XLSX from "xlsx";
 
 type ArchitectPlan = {
   id: string;
@@ -68,6 +69,10 @@ const Admin = () => {
   // Agents list state
   const [agents, setAgents] = useState<AgentProfile[]>([]);
   const [loadingAgents, setLoadingAgents] = useState(false);
+  
+  // All users state
+  const [allUsers, setAllUsers] = useState<AgentProfile[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
   
   // Site posts state
   const [postTitle, setPostTitle] = useState("");
@@ -127,6 +132,7 @@ const Admin = () => {
       
       fetchPlans();
       fetchAgents();
+      fetchAllUsers();
       fetchSitePosts();
     };
 
@@ -202,6 +208,62 @@ const Admin = () => {
     } finally {
       setLoadingAgents(false);
     }
+  };
+
+  const fetchAllUsers = async () => {
+    setLoadingUsers(true);
+    try {
+      const { data: profiles, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      setAllUsers(profiles || []);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error fetching users",
+        description: error.message,
+      });
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
+  const exportToExcel = (data: any[], filename: string) => {
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1");
+    XLSX.writeFile(workbook, filename);
+    
+    toast({
+      title: "Export successful",
+      description: `${filename} has been downloaded`,
+    });
+  };
+
+  const handleExportAgents = () => {
+    const exportData = agents.map((agent, index) => ({
+      "S.No": index + 1,
+      "Name": agent.full_name || "N/A",
+      "Phone": agent.phone,
+      "Joined Date": new Date(agent.created_at).toLocaleDateString(),
+    }));
+
+    exportToExcel(exportData, "agents_list.xlsx");
+  };
+
+  const handleExportUsers = () => {
+    const exportData = allUsers.map((user, index) => ({
+      "S.No": index + 1,
+      "Name": user.full_name || "N/A",
+      "Phone": user.phone,
+      "Joined Date": new Date(user.created_at).toLocaleDateString(),
+    }));
+
+    exportToExcel(exportData, "users_list.xlsx");
   };
 
   const fetchSitePosts = async () => {
@@ -631,6 +693,75 @@ const Admin = () => {
           </CardContent>
         </Card>
 
+        {/* All Users Management */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Users className="h-5 w-5" />
+                  <CardTitle>All Users</CardTitle>
+                </div>
+                <CardDescription>
+                  View and export all registered users
+                </CardDescription>
+              </div>
+              <Button
+                variant="outline"
+                onClick={handleExportUsers}
+                disabled={loadingUsers || allUsers.length === 0}
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Export to Excel
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loadingUsers ? (
+              <p className="text-center text-muted-foreground py-8">Loading users...</p>
+            ) : allUsers.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No users registered yet</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">S.No</TableHead>
+                      <TableHead>Avatar</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Joined</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {allUsers.map((user, index) => (
+                      <TableRow key={user.id}>
+                        <TableCell className="font-medium text-muted-foreground">
+                          {index + 1}
+                        </TableCell>
+                        <TableCell>
+                          <Avatar className="h-10 w-10">
+                            <AvatarFallback className="bg-primary text-primary-foreground">
+                              {user.full_name?.charAt(0).toUpperCase() || "U"}
+                            </AvatarFallback>
+                          </Avatar>
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {user.full_name || "N/A"}
+                        </TableCell>
+                        <TableCell>{user.phone}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {new Date(user.created_at).toLocaleDateString()}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* Agents Management */}
         <Card>
           <CardHeader>
@@ -641,7 +772,7 @@ const Admin = () => {
                   <CardTitle>All Agents</CardTitle>
                 </div>
                 <CardDescription>
-                  View all registered agents. To chat with agents, visit the{" "}
+                  View and export agent information. To chat with agents, visit the{" "}
                   <Button
                     variant="link"
                     className="h-auto p-0 text-primary"
@@ -651,13 +782,23 @@ const Admin = () => {
                   </Button>
                 </CardDescription>
               </div>
-              <Button
-                variant="outline"
-                onClick={() => navigate("/admin-chats")}
-              >
-                <MessageCircle className="h-4 w-4 mr-2" />
-                Open Chats
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={handleExportAgents}
+                  disabled={loadingAgents || agents.length === 0}
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Export to Excel
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => navigate("/admin-chats")}
+                >
+                  <MessageCircle className="h-4 w-4 mr-2" />
+                  Open Chats
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
