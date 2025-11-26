@@ -26,6 +26,8 @@ type ArchitectPlan = {
   payment_status: string;
   utr_number: string | null;
   created_at: string;
+  width: number | null;
+  length: number | null;
   profiles: {
     full_name: string | null;
     phone: string;
@@ -358,6 +360,8 @@ const Admin = () => {
             sqft: plan.sqft,
             bhk: plan.bhk,
             facing: plan.facing,
+            width: plan.width,
+            length: plan.length,
           },
         });
 
