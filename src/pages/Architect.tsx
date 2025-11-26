@@ -20,6 +20,8 @@ const Architect = () => {
   const [sqft, setSqft] = useState("");
   const [bhk, setBhk] = useState("");
   const [facing, setFacing] = useState("");
+  const [width, setWidth] = useState("");
+  const [length, setLength] = useState("");
   const [showPayment, setShowPayment] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState("");
@@ -138,6 +140,8 @@ const Architect = () => {
           payment_status: "pending",
           plan_type: type,
           amount,
+          width: width ? parseFloat(width) : null,
+          length: length ? parseFloat(length) : null,
         })
         .select()
         .single();
@@ -266,6 +270,30 @@ const Architect = () => {
                 value={sqft}
                 onChange={(e) => setSqft(e.target.value)}
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="width">Width (ft) <span className="text-muted-foreground text-xs">Optional</span></Label>
+                <Input
+                  id="width"
+                  type="number"
+                  placeholder="Enter width"
+                  value={width}
+                  onChange={(e) => setWidth(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="length">Length (ft) <span className="text-muted-foreground text-xs">Optional</span></Label>
+                <Input
+                  id="length"
+                  type="number"
+                  placeholder="Enter length"
+                  value={length}
+                  onChange={(e) => setLength(e.target.value)}
+                />
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -442,16 +470,18 @@ const Architect = () => {
                           Download Floor Plan
                         </Button>
                         <Button 
-                          onClick={() => {
-                            // Reset form for new plan
-                            setSqft("");
-                            setBhk("");
-                            setFacing("");
-                            setGeneratedPlan("");
-                            setCurrentPlanId(null);
-                            setProgressStatus("idle");
-                            setProgressMessage("");
-                          }}
+          onClick={() => {
+            // Reset form for new plan
+            setSqft("");
+            setBhk("");
+            setFacing("");
+            setWidth("");
+            setLength("");
+            setGeneratedPlan("");
+            setCurrentPlanId(null);
+            setProgressStatus("idle");
+            setProgressMessage("");
+          }}
                           className="w-full gap-2"
                         >
                           <Sparkles className="h-4 w-4" />
@@ -484,16 +514,18 @@ const Architect = () => {
                           Download
                         </Button>
                         <Button 
-                          onClick={() => {
-                            // Reset form for new plan
-                            setSqft("");
-                            setBhk("");
-                            setFacing("");
-                            setGeneratedPlan("");
-                            setCurrentPlanId(null);
-                            setProgressStatus("idle");
-                            setProgressMessage("");
-                          }}
+          onClick={() => {
+            // Reset form for new plan
+            setSqft("");
+            setBhk("");
+            setFacing("");
+            setWidth("");
+            setLength("");
+            setGeneratedPlan("");
+            setCurrentPlanId(null);
+            setProgressStatus("idle");
+            setProgressMessage("");
+          }}
                           className="w-full gap-2"
                         >
                           <Sparkles className="h-4 w-4" />
