@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.notify-admin-utr]
 verify_jwt = false
+
+[functions.auto-export-user]
+verify_jwt = false
+
+[functions.auto-export-agent]
+verify_jwt = false
