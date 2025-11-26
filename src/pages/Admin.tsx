@@ -266,6 +266,54 @@ const Admin = () => {
     exportToExcel(exportData, "users_list.xlsx");
   };
 
+  const handleAutoGenerateUsers = async () => {
+    try {
+      toast({
+        title: "Generating...",
+        description: "Creating users data file in cloud storage",
+      });
+
+      const { data, error } = await supabase.functions.invoke("auto-export-user");
+
+      if (error) throw error;
+
+      toast({
+        title: "Success!",
+        description: data.message || "Users data file generated and saved to cloud storage. You can access it from the storage panel.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Generation failed",
+        description: error.message,
+      });
+    }
+  };
+
+  const handleAutoGenerateAgents = async () => {
+    try {
+      toast({
+        title: "Generating...",
+        description: "Creating agents data file in cloud storage",
+      });
+
+      const { data, error } = await supabase.functions.invoke("auto-export-agent");
+
+      if (error) throw error;
+
+      toast({
+        title: "Success!",
+        description: data.message || "Agents data file generated and saved to cloud storage. You can access it from the storage panel.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Generation failed",
+        description: error.message,
+      });
+    }
+  };
+
   const fetchSitePosts = async () => {
     setLoadingPosts(true);
     try {
@@ -706,14 +754,23 @@ const Admin = () => {
                   View and export all registered users
                 </CardDescription>
               </div>
-              <Button
-                variant="outline"
-                onClick={handleExportUsers}
-                disabled={loadingUsers || allUsers.length === 0}
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Export to Excel
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={handleExportUsers}
+                  disabled={loadingUsers || allUsers.length === 0}
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Download Excel
+                </Button>
+                <Button
+                  onClick={handleAutoGenerateUsers}
+                  disabled={loadingUsers || allUsers.length === 0}
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Save to Cloud
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
@@ -789,7 +846,14 @@ const Admin = () => {
                   disabled={loadingAgents || agents.length === 0}
                 >
                   <Download className="h-4 w-4 mr-2" />
-                  Export to Excel
+                  Download Excel
+                </Button>
+                <Button
+                  onClick={handleAutoGenerateAgents}
+                  disabled={loadingAgents || agents.length === 0}
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Save to Cloud
                 </Button>
                 <Button
                   variant="outline"
