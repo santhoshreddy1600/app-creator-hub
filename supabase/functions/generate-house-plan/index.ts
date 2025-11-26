@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { planId, sqft, bhk, facing, width, length } = await req.json();
+    const { planId, sqft, bhk, facing, width, length, floors } = await req.json();
     
     // Validate inputs
     if (!planId || typeof planId !== 'string') {
@@ -40,6 +40,13 @@ serve(async (req) => {
     if (!facing || !validFacings.includes(facing.toLowerCase())) {
       return new Response(
         JSON.stringify({ error: "Invalid facing direction", success: false }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (!floors || typeof floors !== 'number' || floors < 1 || floors > 5) {
+      return new Response(
+        JSON.stringify({ error: "Floors must be between 1 and 5", success: false }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -74,7 +81,11 @@ serve(async (req) => {
       return layouts[bhk as keyof typeof layouts] || `${bhk} bedrooms with proportional bathrooms, living areas, kitchen, and dining space`;
     };
 
-    const prompt = `Create a professional architectural floor plan for a ${bhk} BHK residential house, ${facing} facing. ${dimensionDetails}
+    const floorInfo = floors > 1 
+      ? `This is a ${floors}-story building. Show floor plans for ALL ${floors} floors stacked vertically or side-by-side, clearly labeled as "Ground Floor", "First Floor", "Second Floor", etc. Each floor should show complete room layouts.` 
+      : "This is a single-story building.";
+
+    const prompt = `Create a professional architectural floor plan for a ${bhk} BHK residential house, ${facing} facing. ${dimensionDetails} ${floorInfo}
 
 ROOM REQUIREMENTS: Include ALL these distinct spaces:
 ${getRoomLayout(bhk)}

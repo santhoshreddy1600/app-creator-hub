@@ -22,6 +22,7 @@ const Architect = () => {
   const [facing, setFacing] = useState("");
   const [width, setWidth] = useState("");
   const [length, setLength] = useState("");
+  const [floors, setFloors] = useState("1");
   const [showPayment, setShowPayment] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState("");
@@ -144,7 +145,7 @@ const Architect = () => {
           sqft: parseInt(sqft),
           bhk: parseInt(bhk),
           facing,
-          floors: 1, // Default to 1 floor
+          floors: parseInt(floors),
           payment_status: "pending",
           plan_type: type,
           amount,
@@ -222,7 +223,7 @@ const Architect = () => {
             userPhone: profile?.phone || '',
             bhk: parseInt(bhk),
             sqft: parseInt(sqft),
-            floors: 1,
+            floors: parseInt(floors),
             facing,
             utrNumber,
             amount: currentAmount,
@@ -324,6 +325,22 @@ const Architect = () => {
                   <SelectItem value="3">3 BHK</SelectItem>
                   <SelectItem value="4">4 BHK</SelectItem>
                   <SelectItem value="5">5+ BHK</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="floors">Number of Floors</Label>
+              <Select value={floors} onValueChange={setFloors}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select floors" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">1 Floor (Ground)</SelectItem>
+                  <SelectItem value="2">2 Floors (G+1)</SelectItem>
+                  <SelectItem value="3">3 Floors (G+2)</SelectItem>
+                  <SelectItem value="4">4 Floors (G+3)</SelectItem>
+                  <SelectItem value="5">5 Floors (G+4)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
