@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { planId, sqft, bhk, facing } = await req.json();
+    const { planId, sqft, bhk, facing, width, length } = await req.json();
     
     // Validate inputs
     if (!planId || typeof planId !== 'string') {
@@ -57,7 +57,50 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
     
-    const prompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet, facing ${facing}. IMPORTANT: Follow Vastu Shastra principles strictly - main entrance in auspicious direction based on ${facing} facing, kitchen in southeast (Agni corner), master bedroom in southwest, pooja/prayer room in northeast (Ishan corner), bathrooms in northwest or southeast, living room in north or east. Professional architectural blueprint with room labels, dimensions, furniture placement, directional compass (N, NE, E, SE, S, SW, W, NW), wall thickness, doors, windows, and scale notation. Total area: ${sqft} sq ft. Vastu-compliant modern technical drawing style, black lines on white background.`;
+    // Build dimension details
+    const dimensionDetails = width && length 
+      ? `Plot dimensions: ${width} feet × ${length} feet (${sqft} sq ft total).` 
+      : `Total area: ${sqft} square feet.`;
+    
+    // Define room requirements based on BHK
+    const getRoomLayout = (bhk: number) => {
+      const layouts = {
+        1: "1 master bedroom, 1 bathroom, 1 living room, 1 kitchen, 1 dining area",
+        2: "2 bedrooms (1 master with attached bath, 1 guest bedroom), 2 bathrooms, 1 living room, 1 kitchen, 1 dining area",
+        3: "3 bedrooms (1 master with attached bath, 2 additional bedrooms), 2-3 bathrooms, 1 living room, 1 kitchen, 1 dining area, optional balcony",
+        4: "4 bedrooms (1 master with attached bath, 3 additional bedrooms), 3 bathrooms, 1 large living room, 1 kitchen, 1 dining area, balconies",
+        5: "5 bedrooms (1 master suite with attached bath and walk-in closet, 4 additional bedrooms), 4 bathrooms, 1 large living room, 1 family room, 1 kitchen with breakfast area, 1 formal dining room, balconies, optional pooja room"
+      };
+      return layouts[bhk as keyof typeof layouts] || `${bhk} bedrooms with proportional bathrooms, living areas, kitchen, and dining space`;
+    };
+
+    const prompt = `Create a professional architectural floor plan for a ${bhk} BHK residential house, ${facing} facing. ${dimensionDetails}
+
+ROOM REQUIREMENTS: Include ALL these distinct spaces:
+${getRoomLayout(bhk)}
+
+VASTU SHASTRA COMPLIANCE (mandatory):
+- Main entrance: ${facing} facing with proper placement based on Vastu
+- Living Room: North or East zones for prosperity
+- Kitchen: Southeast corner (Agni/fire element)
+- Master Bedroom: Southwest corner (stability and strength)
+- Other Bedrooms: West, South, or Northwest
+- Bathrooms: Northwest or Southeast (never Northeast)
+- Pooja/Prayer Room: Northeast corner (Ishan corner, most sacred)
+- Dining Area: West, East, or North
+- Storage/Utilities: Southwest corner below master bedroom
+
+ARCHITECTURAL DETAILS:
+- Clear room labels for each space (Living Room, Kitchen, Master Bedroom, Bedroom 2, Bathroom, etc.)
+- Wall thickness shown (8-12 inches)
+- Door openings with swing direction arrows
+- Window placements marked
+- Furniture layout suggestions (beds, sofas, dining table, kitchen counters)
+- Compass rose showing all 8 directions (N, NE, E, SE, S, SW, W, NW)
+- Dimension lines with measurements
+- Scale notation (e.g., 1:100)
+
+STYLE: Professional architectural blueprint, black lines on white background, technical drawing style, top-down view, clean and clear labels, proper proportions for ${sqft} sq ft total area.`;
 
     console.log("Generating floor plan with Freepik...");
 

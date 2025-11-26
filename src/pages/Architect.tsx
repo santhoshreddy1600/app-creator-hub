@@ -226,6 +226,8 @@ const Architect = () => {
             facing,
             utrNumber,
             amount: currentAmount,
+            width: width ? parseFloat(width) : null,
+            length: length ? parseFloat(length) : null,
           }
         });
       } catch (notifyError) {
