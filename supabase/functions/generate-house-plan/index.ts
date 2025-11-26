@@ -44,10 +44,10 @@ serve(async (req) => {
       );
     }
     
-    const apiKey = Deno.env.get("OPENAI_API_KEY");
+    const apiKey = Deno.env.get("FREEPIK_API_KEY");
     if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "OpenAI API key not configured", success: false }),
+        JSON.stringify({ error: "Freepik API key not configured", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -59,33 +59,35 @@ serve(async (req) => {
     
     const prompt = `Create a detailed architectural floor plan drawing for a ${bhk} BHK house with ${sqft} square feet, facing ${facing}. IMPORTANT: Follow Vastu Shastra principles strictly - main entrance in auspicious direction based on ${facing} facing, kitchen in southeast (Agni corner), master bedroom in southwest, pooja/prayer room in northeast (Ishan corner), bathrooms in northwest or southeast, living room in north or east. Professional architectural blueprint with room labels, dimensions, furniture placement, directional compass (N, NE, E, SE, S, SW, W, NW), wall thickness, doors, windows, and scale notation. Total area: ${sqft} sq ft. Vastu-compliant modern technical drawing style, black lines on white background.`;
 
-    console.log("Generating floor plan with OpenAI...");
+    console.log("Generating floor plan with Freepik...");
 
-    const openaiRes = await fetch(
-      "https://api.openai.com/v1/images/generations",
+    const freepikRes = await fetch(
+      "https://api.freepik.com/v1/ai/text-to-image",
       {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${apiKey}`,
+          "x-freepik-api-key": apiKey,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: "gpt-image-1",
           prompt: prompt,
-          n: 1,
-          size: "1024x1024",
-          quality: "high",
-          output_format: "png"
+          negative_prompt: "blurry, low quality, distorted",
+          styling: {
+            style: "photo"
+          },
+          image: {
+            size: "square_1_1"
+          }
         })
       }
     );
 
-    const data = await openaiRes.json();
+    const data = await freepikRes.json();
 
-    if (!openaiRes.ok) {
-      console.error("OpenAI error:", data.error?.message);
+    if (!freepikRes.ok) {
+      console.error("Freepik error:", data);
       
-      if (openaiRes.status === 429) {
+      if (freepikRes.status === 429) {
         return new Response(
           JSON.stringify({ error: "AI service at capacity. Try again in a few minutes.", success: false }),
           { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -94,21 +96,21 @@ serve(async (req) => {
       
       return new Response(
         JSON.stringify({ 
-          error: data.error?.message || "Failed to generate floor plan. Please check your OpenAI credits.", 
+          error: data.message || "Failed to generate floor plan. Please check your Freepik API key.", 
           success: false 
         }),
-        { status: openaiRes.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: freepikRes.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    if (!data.data?.[0]?.b64_json) {
+    if (!data.data?.[0]?.base64) {
       return new Response(
-        JSON.stringify({ error: "Invalid response from OpenAI", success: false }),
+        JSON.stringify({ error: "Invalid response from Freepik", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const floorPlanImage = `data:image/png;base64,${data.data[0].b64_json}`;
+    const floorPlanImage = `data:image/png;base64,${data.data[0].base64}`;
     console.log("Floor plan generated successfully");
 
     // Update database with the generated image
