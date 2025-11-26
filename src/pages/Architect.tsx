@@ -292,9 +292,13 @@ const Architect = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="north">North</SelectItem>
-                  <SelectItem value="south">South</SelectItem>
+                  <SelectItem value="northeast">Northeast</SelectItem>
                   <SelectItem value="east">East</SelectItem>
+                  <SelectItem value="southeast">Southeast</SelectItem>
+                  <SelectItem value="south">South</SelectItem>
+                  <SelectItem value="southwest">Southwest</SelectItem>
                   <SelectItem value="west">West</SelectItem>
+                  <SelectItem value="northwest">Northwest</SelectItem>
                 </SelectContent>
               </Select>
             </div>
