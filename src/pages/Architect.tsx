@@ -33,6 +33,14 @@ const Architect = () => {
   const [progressStatus, setProgressStatus] = useState<"idle" | "waiting_approval" | "generating" | "completed">("idle");
   const [progressMessage, setProgressMessage] = useState("");
 
+  // Auto-calculate sqft from width and length
+  useEffect(() => {
+    if (width && length) {
+      const calculatedSqft = (parseFloat(width) * parseFloat(length)).toString();
+      setSqft(calculatedSqft);
+    }
+  }, [width, length]);
+
   useEffect(() => {
     const checkAuth = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -266,10 +274,16 @@ const Architect = () => {
               <Input
                 id="sqft"
                 type="number"
-                placeholder="Enter square feet"
+                placeholder={width && length ? "Auto-calculated" : "Enter square feet"}
                 value={sqft}
                 onChange={(e) => setSqft(e.target.value)}
+                disabled={!!(width && length)}
               />
+              {width && length && sqft && (
+                <p className="text-xs text-muted-foreground">
+                  ✓ Auto-calculated: {width} × {length} = {sqft} sq ft
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -330,6 +344,84 @@ const Architect = () => {
                 </SelectContent>
               </Select>
             </div>
+
+            {/* Vastu Suggestions */}
+            {facing && (
+              <Card className="bg-muted/50 border-primary/20">
+                <CardContent className="pt-4 space-y-2">
+                  <h3 className="font-semibold text-sm flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-primary" />
+                    Vastu Tips for {facing.charAt(0).toUpperCase() + facing.slice(1)} Facing
+                  </h3>
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    {facing === "north" && (
+                      <>
+                        <p>• Place living room in north or northeast</p>
+                        <p>• Kitchen in southeast corner</p>
+                        <p>• Master bedroom in southwest</p>
+                        <p>• Keep north side open and clutter-free</p>
+                      </>
+                    )}
+                    {facing === "northeast" && (
+                      <>
+                        <p>• Most auspicious direction for main entrance</p>
+                        <p>• Place pooja room in northeast corner</p>
+                        <p>• Kitchen in southeast, avoid northeast</p>
+                        <p>• Keep northeast area light and open</p>
+                      </>
+                    )}
+                    {facing === "east" && (
+                      <>
+                        <p>• Main door in east brings prosperity</p>
+                        <p>• Place study room in east or northeast</p>
+                        <p>• Kitchen in southeast corner</p>
+                        <p>• Windows on east side for morning sunlight</p>
+                      </>
+                    )}
+                    {facing === "southeast" && (
+                      <>
+                        <p>• Ideal for kitchen placement</p>
+                        <p>• Avoid bedrooms in southeast</p>
+                        <p>• Keep heavy furniture in southwest</p>
+                        <p>• Ensure good ventilation</p>
+                      </>
+                    )}
+                    {facing === "south" && (
+                      <>
+                        <p>• Place master bedroom in southwest</p>
+                        <p>• Kitchen in southeast corner</p>
+                        <p>• Living room in south or west</p>
+                        <p>• Keep south wall higher or thicker</p>
+                      </>
+                    )}
+                    {facing === "southwest" && (
+                      <>
+                        <p>• Best for master bedroom location</p>
+                        <p>• Avoid main entrance if possible</p>
+                        <p>• Keep this area heavy with storage</p>
+                        <p>• Place safe or valuables here</p>
+                      </>
+                    )}
+                    {facing === "west" && (
+                      <>
+                        <p>• Suitable for children's room</p>
+                        <p>• Place dining area in west</p>
+                        <p>• Kitchen in southeast or northwest</p>
+                        <p>• Good for balcony or terrace</p>
+                      </>
+                    )}
+                    {facing === "northwest" && (
+                      <>
+                        <p>• Ideal for guest room location</p>
+                        <p>• Place bathroom in northwest</p>
+                        <p>• Suitable for vehicles/garage</p>
+                        <p>• Keep this area lighter than southwest</p>
+                      </>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             <div className="pt-4 border-t space-y-4">
               <div className="space-y-3">
