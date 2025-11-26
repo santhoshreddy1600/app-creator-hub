@@ -133,12 +133,14 @@ export type Database = {
           facing: string
           floors: number
           id: string
+          length: number | null
           payment_id: string | null
           payment_status: string
           plan_type: string
           sqft: number
           user_id: string
           utr_number: string | null
+          width: number | null
         }
         Insert: {
           ai_generated_file?: string | null
@@ -148,12 +150,14 @@ export type Database = {
           facing: string
           floors?: number
           id?: string
+          length?: number | null
           payment_id?: string | null
           payment_status: string
           plan_type?: string
           sqft: number
           user_id: string
           utr_number?: string | null
+          width?: number | null
         }
         Update: {
           ai_generated_file?: string | null
@@ -163,12 +167,14 @@ export type Database = {
           facing?: string
           floors?: number
           id?: string
+          length?: number | null
           payment_id?: string | null
           payment_status?: string
           plan_type?: string
           sqft?: number
           user_id?: string
           utr_number?: string | null
+          width?: number | null
         }
         Relationships: [
           {
