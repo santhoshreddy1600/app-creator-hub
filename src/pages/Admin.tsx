@@ -362,6 +362,7 @@ const Admin = () => {
             facing: plan.facing,
             width: plan.width,
             length: plan.length,
+            floors: plan.floors,
           },
         });
 
