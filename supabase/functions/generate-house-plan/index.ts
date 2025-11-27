@@ -69,49 +69,122 @@ serve(async (req) => {
       ? `Plot dimensions: ${width} feet × ${length} feet (${sqft} sq ft total).` 
       : `Total area: ${sqft} square feet.`;
     
-    // Define room requirements based on BHK
-    const getRoomLayout = (bhk: number) => {
-      const layouts = {
-        1: "1 master bedroom, 1 bathroom, 1 living room, 1 kitchen, 1 dining area",
-        2: "2 bedrooms (1 master with attached bath, 1 guest bedroom), 2 bathrooms, 1 living room, 1 kitchen, 1 dining area",
-        3: "3 bedrooms (1 master with attached bath, 2 additional bedrooms), 2-3 bathrooms, 1 living room, 1 kitchen, 1 dining area, optional balcony",
-        4: "4 bedrooms (1 master with attached bath, 3 additional bedrooms), 3 bathrooms, 1 large living room, 1 kitchen, 1 dining area, balconies",
-        5: "5 bedrooms (1 master suite with attached bath and walk-in closet, 4 additional bedrooms), 4 bathrooms, 1 large living room, 1 family room, 1 kitchen with breakfast area, 1 formal dining room, balconies, optional pooja room"
-      };
-      return layouts[bhk as keyof typeof layouts] || `${bhk} bedrooms with proportional bathrooms, living areas, kitchen, and dining space`;
+    // Define room requirements based on BHK and floors
+    const getFloorWiseLayout = (bhk: number, floors: number) => {
+      if (floors === 1) {
+        const layouts: Record<number, string> = {
+          1: "Ground Floor: 1 master bedroom with attached bathroom, 1 living room, 1 kitchen with dining area",
+          2: "Ground Floor: 1 master bedroom with attached bathroom, 1 guest bedroom, 1 common bathroom, 1 living room, 1 kitchen with dining area",
+          3: "Ground Floor: 1 master bedroom with attached bathroom, 2 bedrooms, 2 bathrooms, 1 living room, 1 kitchen with dining area, balcony",
+          4: "Ground Floor: 1 master bedroom with attached bathroom, 3 bedrooms, 3 bathrooms, 1 large living room, 1 kitchen with dining area, balconies",
+          5: "Ground Floor: 1 master suite with attached bathroom and walk-in closet, 4 bedrooms, 4 bathrooms, 1 large living room, 1 family room, 1 kitchen with breakfast area, 1 formal dining room, balconies, pooja room"
+        };
+        return layouts[bhk] || `Ground Floor: ${bhk} bedrooms with proportional bathrooms, living areas, kitchen, and dining space`;
+      }
+      
+      // Multi-floor layouts - duplex style
+      const bedroomsPerFloor = Math.ceil(bhk / floors);
+      const groundFloorBedrooms = Math.min(1, bhk); // Usually 1 bedroom or guest room on ground floor
+      const upperFloorBedrooms = bhk - groundFloorBedrooms;
+      
+      let layout = `
+GROUND FLOOR (Common Areas + ${groundFloorBedrooms > 0 ? '1 Guest Bedroom' : 'No Bedroom'}):
+- Living Room (main gathering space)
+- Kitchen with Dining Area (ONLY kitchen in the house)
+- 1 Common Bathroom
+${groundFloorBedrooms > 0 ? '- 1 Guest Bedroom' : ''}
+- Staircase leading to upper floors (clearly marked with arrow)
+- Main entrance facing ${facing}`;
+
+      if (floors >= 2) {
+        const firstFloorBedrooms = Math.min(Math.ceil(upperFloorBedrooms / (floors - 1)), upperFloorBedrooms);
+        layout += `
+
+FIRST FLOOR (Bedroom Level):
+- ${firstFloorBedrooms} Bedroom(s) ${firstFloorBedrooms > 0 ? '(including Master Bedroom with attached bathroom)' : ''}
+- ${Math.ceil(firstFloorBedrooms / 2)} Bathroom(s)
+- Staircase connection from Ground Floor (marked)
+${floors > 2 ? '- Staircase leading to upper floor' : ''}
+- Balcony`;
+      }
+
+      if (floors >= 3) {
+        const remainingBedrooms = upperFloorBedrooms - Math.ceil(upperFloorBedrooms / (floors - 1));
+        const secondFloorBedrooms = Math.min(Math.ceil(remainingBedrooms / (floors - 2)), remainingBedrooms);
+        layout += `
+
+SECOND FLOOR (Bedroom Level):
+- ${secondFloorBedrooms > 0 ? secondFloorBedrooms : 1} Bedroom(s)
+- ${Math.max(1, Math.ceil(secondFloorBedrooms / 2))} Bathroom(s)
+- Staircase connection from First Floor (marked)
+${floors > 3 ? '- Staircase leading to upper floor' : ''}
+- Balcony or Terrace`;
+      }
+
+      if (floors >= 4) {
+        layout += `
+
+THIRD FLOOR (Additional Space):
+- 1-2 Bedroom(s) or Study Room
+- 1 Bathroom
+- Staircase connection from Second Floor (marked)
+${floors > 4 ? '- Staircase leading to terrace' : ''}
+- Open Terrace area`;
+      }
+
+      if (floors >= 5) {
+        layout += `
+
+FOURTH FLOOR (Top Level):
+- Open Terrace / Roof Garden
+- Utility Room or Servant Quarter
+- 1 Bathroom
+- Staircase connection from Third Floor (marked)`;
+      }
+
+      return layout;
     };
 
     const floorInfo = floors > 1 
-      ? `This is a ${floors}-story building. Show floor plans for ALL ${floors} floors stacked vertically or side-by-side, clearly labeled as "Ground Floor", "First Floor", "Second Floor", etc. Each floor should show complete room layouts.` 
-      : "This is a single-story building.";
+      ? `This is a ${floors}-story DUPLEX/MULTI-STORY building. Generate ${floors} SEPARATE floor plan images arranged VERTICALLY, one below the other, clearly showing each floor. Each floor must be clearly labeled ("GROUND FLOOR", "FIRST FLOOR", "SECOND FLOOR", etc.). Show STAIRCASE positions on each floor connecting to the floor above/below with directional arrows.` 
+      : "This is a single-story building with all rooms on one level.";
 
-    const prompt = `Create a professional architectural floor plan for a ${bhk} BHK residential house, ${facing} facing. ${dimensionDetails} ${floorInfo}
+    const prompt = `Create ${floors} SEPARATE professional architectural floor plans for a ${bhk} BHK ${floors > 1 ? 'DUPLEX/MULTI-STORY' : ''} residential house, ${facing} facing. ${dimensionDetails}
 
-ROOM REQUIREMENTS: Include ALL these distinct spaces:
-${getRoomLayout(bhk)}
+${floorInfo}
+
+CRITICAL REQUIREMENTS:
+1. ONLY ONE KITCHEN in the entire house (on Ground Floor)
+2. Bedrooms DISTRIBUTED across floors (not all on one floor)
+3. STAIRCASE clearly shown on each floor with UP/DOWN arrows
+4. Each floor plan must be SEPARATE and CLEARLY LABELED
+
+FLOOR-WISE ROOM DISTRIBUTION:
+${getFloorWiseLayout(bhk, floors)}
 
 VASTU SHASTRA COMPLIANCE (mandatory):
 - Main entrance: ${facing} facing with proper placement based on Vastu
 - Living Room: North or East zones for prosperity
-- Kitchen: Southeast corner (Agni/fire element)
-- Master Bedroom: Southwest corner (stability and strength)
-- Other Bedrooms: West, South, or Northwest
+- Kitchen: Southeast corner (Agni/fire element) - GROUND FLOOR ONLY
+- Master Bedroom: Southwest corner (stability and strength) - preferably First Floor
+- Other Bedrooms: West, South, or Northwest - distributed on upper floors
 - Bathrooms: Northwest or Southeast (never Northeast)
 - Pooja/Prayer Room: Northeast corner (Ishan corner, most sacred)
-- Dining Area: West, East, or North
-- Storage/Utilities: Southwest corner below master bedroom
+- Staircase: South, West, or Southwest (never Northeast)
 
-ARCHITECTURAL DETAILS:
-- Clear room labels for each space (Living Room, Kitchen, Master Bedroom, Bedroom 2, Bathroom, etc.)
+ARCHITECTURAL DETAILS FOR EACH FLOOR:
+- Clear room labels for each space
 - Wall thickness shown (8-12 inches)
 - Door openings with swing direction arrows
 - Window placements marked
-- Furniture layout suggestions (beds, sofas, dining table, kitchen counters)
+- STAIRCASE position clearly marked with UP/DOWN arrows
+- Furniture layout suggestions
 - Compass rose showing all 8 directions (N, NE, E, SE, S, SW, W, NW)
 - Dimension lines with measurements
 - Scale notation (e.g., 1:100)
+- Floor label (GROUND FLOOR, FIRST FLOOR, etc.)
 
-STYLE: Professional architectural blueprint, black lines on white background, technical drawing style, top-down view, clean and clear labels, proper proportions for ${sqft} sq ft total area.`;
+STYLE: Professional architectural blueprint, black lines on white background, technical drawing style, top-down view, clean labels, ${floors} separate floor plans arranged vertically, total area ${sqft} sq ft distributed across ${floors} floors.`;
 
     console.log("Generating floor plan with Freepik...");
 
