@@ -75,49 +75,72 @@ serve(async (req) => {
     // Define floor names
     const floorNames = ['Ground Floor', 'First Floor', 'Second Floor', 'Third Floor', 'Fourth Floor'];
     
-    // Define room distribution based on BHK and floors (duplex style)
-    const getRoomDistribution = (bhk: number, floors: number, floorIndex: number) => {
-      const totalBedrooms = bhk;
+    // Calculate bedroom distribution across all floors
+    const calculateBedroomDistribution = (totalBhk: number, totalFloors: number) => {
+      const distribution: number[] = [];
       
-      if (floors === 1) {
+      if (totalFloors === 1) {
+        distribution.push(totalBhk);
+        return distribution;
+      }
+      
+      // For multi-floor: Ground floor gets 0-1 bedroom (guest), rest distributed on upper floors
+      const groundFloorBedrooms = totalBhk >= 4 ? 1 : 0;
+      distribution.push(groundFloorBedrooms);
+      
+      const remainingBedrooms = totalBhk - groundFloorBedrooms;
+      const upperFloors = totalFloors - 1;
+      const basePerFloor = Math.floor(remainingBedrooms / upperFloors);
+      const extraBedrooms = remainingBedrooms % upperFloors;
+      
+      for (let i = 0; i < upperFloors; i++) {
+        // Distribute extra bedrooms to lower upper floors first
+        const bedroomsForFloor = basePerFloor + (i < extraBedrooms ? 1 : 0);
+        distribution.push(Math.max(1, bedroomsForFloor));
+      }
+      
+      return distribution;
+    };
+    
+    const bedroomDistribution = calculateBedroomDistribution(bhk, floors);
+    console.log(`BHK Distribution across ${floors} floors:`, bedroomDistribution);
+
+    // Define room distribution based on BHK and floors (duplex style)
+    const getRoomDistribution = (totalBhk: number, totalFloors: number, floorIndex: number) => {
+      const bedroomsForThisFloor = bedroomDistribution[floorIndex];
+      
+      if (totalFloors === 1) {
         return {
-          bedrooms: totalBedrooms,
+          bedrooms: totalBhk,
           hasKitchen: true,
           hasLivingRoom: true,
           hasDiningArea: true,
           hasStairsUp: false,
           hasStairsDown: false,
-          bathrooms: Math.ceil(totalBedrooms / 2) + 1
+          bathrooms: Math.ceil(totalBhk / 2) + 1
         };
       }
       
+      // Ground floor: Kitchen, Living, Dining + optional guest bedroom
       if (floorIndex === 0) {
-        const groundFloorBedrooms = totalBedrooms >= 3 ? 1 : 0;
         return {
-          bedrooms: groundFloorBedrooms,
+          bedrooms: bedroomsForThisFloor,
           hasKitchen: true,
           hasLivingRoom: true,
           hasDiningArea: true,
           hasStairsUp: true,
           hasStairsDown: false,
-          bathrooms: groundFloorBedrooms > 0 ? 2 : 1
+          bathrooms: bedroomsForThisFloor > 0 ? 2 : 1
         };
       }
       
-      const remainingBedrooms = totalBedrooms - (totalBedrooms >= 3 ? 1 : 0);
-      const upperFloors = floors - 1;
-      const bedroomsPerUpperFloor = Math.ceil(remainingBedrooms / upperFloors);
-      const bedroomsForThisFloor = Math.min(
-        bedroomsPerUpperFloor,
-        remainingBedrooms - (bedroomsPerUpperFloor * (floorIndex - 1))
-      );
-      
+      // Upper floors: Only bedrooms and bathrooms (NO KITCHEN)
       return {
-        bedrooms: Math.max(1, bedroomsForThisFloor),
+        bedrooms: bedroomsForThisFloor,
         hasKitchen: false,
-        hasLivingRoom: false,
+        hasLivingRoom: floorIndex === 1, // First floor may have a family room
         hasDiningArea: false,
-        hasStairsUp: floorIndex < floors - 1,
+        hasStairsUp: floorIndex < totalFloors - 1,
         hasStairsDown: true,
         bathrooms: Math.max(1, Math.ceil(bedroomsForThisFloor / 2))
       };
@@ -127,40 +150,50 @@ serve(async (req) => {
       const floorName = floorNames[floorIndex];
       const distribution = getRoomDistribution(bhk, totalFloors, floorIndex);
       
-      let roomDetails = `${floorName} Interior Layout:\n`;
+      // Calculate total bedrooms info for context
+      const totalBedroomsInfo = `Total ${bhk} BHK house with bedrooms distributed as: ${bedroomDistribution.map((b, i) => `${floorNames[i]}: ${b}`).join(', ')}`;
+      
+      let roomDetails = `${floorName} Interior Layout (${distribution.bedrooms} bedroom(s) on this floor):\n`;
       
       if (distribution.hasLivingRoom) {
         roomDetails += `- Living Room (main gathering space)\n`;
       }
       if (distribution.hasKitchen) {
-        roomDetails += `- Kitchen with Dining Area (THE ONLY KITCHEN in the entire house)\n`;
+        roomDetails += `- Kitchen with Dining Area (THE ONLY KITCHEN in the entire ${bhk} BHK house - NO kitchen on other floors)\n`;
+      } else {
+        roomDetails += `- *** ABSOLUTELY NO KITCHEN ON THIS FLOOR - Kitchen is ONLY on Ground Floor ***\n`;
       }
+      
       if (distribution.bedrooms > 0) {
-        if (floorIndex === 0 && totalFloors > 1) {
-          roomDetails += `- ${distribution.bedrooms} Guest Bedroom\n`;
+        if (floorIndex === 0 && totalFloors > 1 && distribution.bedrooms > 0) {
+          roomDetails += `- ${distribution.bedrooms} Guest Bedroom(s) with attached bathroom\n`;
         } else if (floorIndex === 1 && totalFloors > 1) {
           roomDetails += `- Master Bedroom with attached bathroom and walk-in closet\n`;
           if (distribution.bedrooms > 1) {
-            roomDetails += `- ${distribution.bedrooms - 1} additional Bedroom(s)\n`;
+            roomDetails += `- ${distribution.bedrooms - 1} additional Bedroom(s) with bathrooms\n`;
           }
-        } else {
-          roomDetails += `- ${distribution.bedrooms} Bedroom(s)\n`;
+        } else if (distribution.bedrooms > 0) {
+          roomDetails += `- ${distribution.bedrooms} Bedroom(s) with attached bathrooms\n`;
         }
       }
+      
       roomDetails += `- ${distribution.bathrooms} Bathroom(s)\n`;
       
       if (distribution.hasStairsUp) {
-        roomDetails += `- STAIRCASE going UP (clearly marked with "UP ↑" arrow)\n`;
+        roomDetails += `- STAIRCASE going UP to next floor (clearly marked with "UP ↑" arrow)\n`;
       }
       if (distribution.hasStairsDown) {
-        roomDetails += `- STAIRCASE coming from DOWN (clearly marked with "DOWN ↓" arrow)\n`;
+        roomDetails += `- STAIRCASE coming DOWN from previous floor (clearly marked with "DOWN ↓" arrow)\n`;
       }
       
       if (floorIndex > 0) {
         roomDetails += `- Balcony or Terrace area\n`;
       }
       
-      return `Create a professional 2D architectural floor plan for "${floorName}" of a ${bhk} BHK ${totalFloors > 1 ? 'DUPLEX' : ''} residential house.
+      return `Create a professional 2D architectural floor plan for "${floorName}" of a ${bhk} BHK ${totalFloors > 1 ? `${totalFloors}-STORY DUPLEX` : ''} residential house.
+
+BEDROOM DISTRIBUTION: ${totalBedroomsInfo}
+THIS FLOOR HAS EXACTLY ${distribution.bedrooms} BEDROOM(S).
 
 ${dimensionDetails}
 This floor area: approximately ${areaPerFloor} sq ft.
@@ -170,12 +203,13 @@ ROOM LAYOUT FOR THIS FLOOR:
 ${roomDetails}
 
 CRITICAL DESIGN REQUIREMENTS:
-1. ${distribution.hasKitchen ? 'This floor has THE ONLY KITCHEN in the house' : 'NO KITCHEN on this floor'}
-2. ${distribution.hasStairsUp || distribution.hasStairsDown ? 'STAIRCASE MUST be clearly visible with directional arrows' : 'Single floor - no stairs'}
-3. Clear room labels in ENGLISH for every room
-4. Wall thickness shown (8-12 inches)
-5. Door openings with swing direction
-6. Window placements marked
+1. ${distribution.hasKitchen ? `This floor has THE ONLY KITCHEN in the entire ${bhk} BHK house` : `*** NO KITCHEN ON THIS FLOOR *** Kitchen exists ONLY on Ground Floor`}
+2. EXACTLY ${distribution.bedrooms} bedroom(s) on this floor - no more, no less
+3. ${distribution.hasStairsUp || distribution.hasStairsDown ? 'STAIRCASE MUST be clearly visible with directional arrows connecting floors' : 'Single floor - no stairs'}
+4. Clear room labels in ENGLISH for every room
+5. Wall thickness shown (8-12 inches)
+6. Door openings with swing direction
+7. Window placements marked
 
 VASTU COMPLIANCE for ${facing} facing:
 - ${floorIndex === 0 ? 'Main entrance on ' + facing + ' side' : 'Staircase in South, West, or Southwest'}
@@ -187,14 +221,14 @@ VISUAL STYLE:
 - Professional architectural blueprint style
 - Black lines on white background
 - Top-down view only
-- Clean, readable room labels
+- Clean, readable room labels showing "${distribution.bedrooms} Bedroom(s)"
 - Floor name "${floorName.toUpperCase()}" clearly written at the top
 - Compass rose showing N, E, S, W directions
 - Scale notation (1:100)
 ${distribution.hasStairsUp ? '- "STAIRS UP ↑" label near staircase' : ''}
 ${distribution.hasStairsDown ? '- "STAIRS DOWN ↓" label near staircase' : ''}
 
-Generate ONLY the ${floorName} interior layout. Professional architectural drawing style.`;
+Generate ONLY the ${floorName} interior layout with EXACTLY ${distribution.bedrooms} bedroom(s). Professional architectural drawing style.`;
     };
 
     console.log(`Generating ${floors} separate floor plans with Freepik...`);
