@@ -51,10 +51,10 @@ serve(async (req) => {
       );
     }
     
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
+    const apiKey = Deno.env.get("FREEPIK_API_KEY");
     if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "Lovable API key not configured", success: false }),
+        JSON.stringify({ error: "Freepik API key not configured", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -194,10 +194,10 @@ VISUAL STYLE:
 ${distribution.hasStairsUp ? '- "STAIRS UP ↑" label near staircase' : ''}
 ${distribution.hasStairsDown ? '- "STAIRS DOWN ↓" label near staircase' : ''}
 
-Generate ONLY the ${floorName} interior layout. Ultra high resolution architectural drawing.`;
+Generate ONLY the ${floorName} interior layout. Professional architectural drawing style.`;
     };
 
-    console.log(`Generating ${floors} separate floor plans...`);
+    console.log(`Generating ${floors} separate floor plans with Freepik...`);
 
     const floorPlanImages: string[] = [];
     
@@ -205,51 +205,65 @@ Generate ONLY the ${floorName} interior layout. Ultra high resolution architectu
       const floorPrompt = generateFloorPrompt(i, floors);
       console.log(`Generating ${floorNames[i]} plan...`);
 
-      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      const response = await fetch("https://api.freepik.com/v1/ai/text-to-image", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${apiKey}`,
+          "x-freepik-api-key": apiKey,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: "google/gemini-2.5-flash-image-preview",
-          messages: [{ role: "user", content: floorPrompt }],
-          modalities: ["image", "text"]
+          prompt: floorPrompt,
+          negative_prompt: "blurry, low quality, distorted, multiple floors in one image",
+          styling: {
+            style: "photo"
+          },
+          image: {
+            size: "square_1_1"
+          }
         })
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        console.error(`Error generating ${floorNames[i]}:`, data);
+        console.error(`Freepik error for ${floorNames[i]}:`, data);
         
-        // Handle payment/credit issues
-        if (response.status === 402 || data.type === "payment_required") {
+        if (response.status === 429) {
           return new Response(
             JSON.stringify({ 
-              error: "AI service requires additional credits. Please contact support or add credits to your Lovable workspace to continue generating floor plans.",
-              success: false,
-              errorType: "payment_required"
+              error: "Freepik AI service at capacity. Try again in a few minutes.", 
+              success: false 
             }),
-            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
         
-        throw new Error(data.error?.message || `Failed to generate ${floorNames[i]} plan`);
+        return new Response(
+          JSON.stringify({ 
+            error: data.message || `Failed to generate ${floorNames[i]} plan with Freepik.`, 
+            success: false 
+          }),
+          { status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
-      const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-      
-      if (!imageUrl) {
-        console.error(`No image generated for ${floorNames[i]}:`, data);
-        throw new Error(`No image generated for ${floorNames[i]}`);
+      if (!data.data?.[0]?.base64) {
+        console.error(`No image from Freepik for ${floorNames[i]}:`, data);
+        return new Response(
+          JSON.stringify({ 
+            error: `Invalid response from Freepik for ${floorNames[i]}`, 
+            success: false 
+          }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
+      const imageUrl = `data:image/png;base64,${data.data[0].base64}`;
       floorPlanImages.push(imageUrl);
       console.log(`${floorNames[i]} generated successfully`);
     }
 
-    console.log(`All ${floors} floor plans generated successfully`);
+    console.log(`All ${floors} floor plans generated successfully with Freepik`);
 
     const { error: updateError } = await supabaseClient
       .from("architect_plans")
