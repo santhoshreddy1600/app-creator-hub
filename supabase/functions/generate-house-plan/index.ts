@@ -190,45 +190,41 @@ serve(async (req) => {
         roomDetails += `- Balcony or Terrace area\n`;
       }
       
-      return `Create a professional 2D architectural floor plan for "${floorName}" of a ${bhk} BHK ${totalFloors > 1 ? `${totalFloors}-STORY DUPLEX` : ''} residential house.
+      return `2D INTERIOR FLOOR PLAN - TOP DOWN VIEW ONLY - NO EXTERIOR - NO 3D
 
-BEDROOM DISTRIBUTION: ${totalBedroomsInfo}
-THIS FLOOR HAS EXACTLY ${distribution.bedrooms} BEDROOM(S).
+*** THIS MUST BE A 2D ARCHITECTURAL BLUEPRINT SHOWING INTERIOR ROOM LAYOUT FROM ABOVE ***
+*** DO NOT GENERATE: Exterior views, 3D renders, building facades, house fronts ***
+
+Create a 2D INTERIOR floor plan blueprint for "${floorName}" showing rooms from TOP-DOWN bird's eye view.
+
+TYPE: 2D architectural blueprint / floor plan drawing
+VIEW: Top-down / bird's eye view looking straight down at the floor
+STYLE: Technical architectural drawing with black lines on white background
 
 ${dimensionDetails}
-This floor area: approximately ${areaPerFloor} sq ft.
-House facing: ${facing}
+Floor area: ${areaPerFloor} sq ft.
 
-ROOM LAYOUT FOR THIS FLOOR:
+ROOMS TO SHOW ON THIS FLOOR (interior layout):
 ${roomDetails}
 
-CRITICAL DESIGN REQUIREMENTS:
-1. ${distribution.hasKitchen ? `This floor has THE ONLY KITCHEN in the entire ${bhk} BHK house` : `*** NO KITCHEN ON THIS FLOOR *** Kitchen exists ONLY on Ground Floor`}
-2. EXACTLY ${distribution.bedrooms} bedroom(s) on this floor - no more, no less
-3. ${distribution.hasStairsUp || distribution.hasStairsDown ? 'STAIRCASE MUST be clearly visible with directional arrows connecting floors' : 'Single floor - no stairs'}
-4. Clear room labels in ENGLISH for every room
-5. Wall thickness shown (8-12 inches)
-6. Door openings with swing direction
-7. Window placements marked
+DRAWING REQUIREMENTS:
+- 2D top-down view ONLY (looking down at floor from ceiling)
+- Show interior walls dividing rooms
+- Label each room clearly: ${distribution.bedrooms > 0 ? `${distribution.bedrooms} Bedroom(s), ` : ''}${distribution.hasKitchen ? 'Kitchen, ' : ''}${distribution.hasLivingRoom ? 'Living Room, ' : ''}${distribution.bathrooms} Bathroom(s)
+- Show door locations with swing arcs
+- Show window positions on exterior walls
+- Include furniture layout indicators
+${distribution.hasStairsUp ? '- Show staircase going UP with arrow ↑' : ''}
+${distribution.hasStairsDown ? '- Show staircase coming from DOWN with arrow ↓' : ''}
 
-VASTU COMPLIANCE for ${facing} facing:
-- ${floorIndex === 0 ? 'Main entrance on ' + facing + ' side' : 'Staircase in South, West, or Southwest'}
-- ${distribution.hasKitchen ? 'Kitchen in Southeast corner (Agni element)' : ''}
-- ${distribution.bedrooms > 0 && floorIndex > 0 ? 'Master Bedroom in Southwest' : ''}
-- Bathrooms in Northwest or Southeast
+MUST NOT INCLUDE:
+- NO exterior building view
+- NO 3D perspective
+- NO facade or front elevation
+- NO outside landscaping
+- NO cars or streets
 
-VISUAL STYLE:
-- Professional architectural blueprint style
-- Black lines on white background
-- Top-down view only
-- Clean, readable room labels showing "${distribution.bedrooms} Bedroom(s)"
-- Floor name "${floorName.toUpperCase()}" clearly written at the top
-- Compass rose showing N, E, S, W directions
-- Scale notation (1:100)
-${distribution.hasStairsUp ? '- "STAIRS UP ↑" label near staircase' : ''}
-${distribution.hasStairsDown ? '- "STAIRS DOWN ↓" label near staircase' : ''}
-
-Generate ONLY the ${floorName} interior layout with EXACTLY ${distribution.bedrooms} bedroom(s). Professional architectural drawing style.`;
+This is a technical 2D floor plan blueprint showing ONLY the interior room arrangement from above.`;
     };
 
     console.log(`Generating ${floors} separate floor plans with Freepik...`);
@@ -247,9 +243,9 @@ Generate ONLY the ${floorName} interior layout with EXACTLY ${distribution.bedro
         },
         body: JSON.stringify({
           prompt: floorPrompt,
-          negative_prompt: "blurry, low quality, distorted, multiple floors in one image",
+          negative_prompt: "exterior view, building facade, 3D render, house front, outside view, street view, cars, landscaping, trees, perspective view, isometric, blurry, low quality, distorted, multiple floors in one image",
           styling: {
-            style: "photo"
+            style: "digital-art"
           },
           image: {
             size: "square_1_1"
