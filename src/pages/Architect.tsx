@@ -548,60 +548,150 @@ const Architect = () => {
 
             {generatedPlan && (
               <div className="pt-4 border-t space-y-4">
-                <h3 className="font-semibold">Your Generated Plans:</h3>
+                <h3 className="font-semibold">Your Generated Floor Plans:</h3>
                 <p className="text-sm text-muted-foreground">
-                  {bhk} BHK • {sqft} sq ft • {facing} Facing
+                  {bhk} BHK • {sqft} sq ft • {facing} Facing • {floors} Floor(s)
                 </p>
                 {(() => {
                   try {
-                    const images = JSON.parse(generatedPlan);
-                    return (
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <h4 className="text-sm font-medium">Floor Plan</h4>
-                          <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden">
-                            <img 
-                              src={images.floorPlan} 
-                              alt="Floor plan"
-                              className="w-full h-full object-contain"
-                            />
-                          </div>
+                    const data = JSON.parse(generatedPlan);
+                    
+                    // New format with multiple floor plans
+                    if (data.floorPlans && Array.isArray(data.floorPlans)) {
+                      const floorNames = data.floorNames || ['Ground Floor', 'First Floor', 'Second Floor', 'Third Floor', 'Fourth Floor'];
+                      return (
+                        <div className="space-y-6">
+                          {data.floorPlans.map((imageUrl: string, index: number) => (
+                            <div key={index} className="space-y-2">
+                              <div className="flex items-center justify-between">
+                                <h4 className="text-sm font-medium">{floorNames[index]}</h4>
+                                {index < data.floorPlans.length - 1 && (
+                                  <span className="text-xs text-muted-foreground">↕ Connected by stairs</span>
+                                )}
+                              </div>
+                              <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden border">
+                                <img 
+                                  src={imageUrl} 
+                                  alt={`${floorNames[index]} plan`}
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                              <Button 
+                                onClick={() => {
+                                  const a = document.createElement('a');
+                                  a.href = imageUrl;
+                                  a.download = `${floorNames[index].toLowerCase().replace(' ', '-')}-${bhk}BHK-${sqft}sqft.png`;
+                                  a.click();
+                                }}
+                                className="w-full gap-2"
+                                variant="outline"
+                                size="sm"
+                              >
+                                <Download className="h-4 w-4" />
+                                Download {floorNames[index]}
+                              </Button>
+                              {index < data.floorPlans.length - 1 && (
+                                <div className="flex justify-center py-2">
+                                  <div className="flex flex-col items-center text-muted-foreground">
+                                    <div className="w-px h-4 bg-border" />
+                                    <span className="text-xs px-2 py-1 bg-muted rounded">Stairs</span>
+                                    <div className="w-px h-4 bg-border" />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                          
+                          <Button 
+                            onClick={() => {
+                              data.floorPlans.forEach((imageUrl: string, index: number) => {
+                                const a = document.createElement('a');
+                                a.href = imageUrl;
+                                a.download = `${floorNames[index].toLowerCase().replace(' ', '-')}-${bhk}BHK-${sqft}sqft.png`;
+                                a.click();
+                              });
+                            }}
+                            className="w-full gap-2"
+                            variant="outline"
+                          >
+                            <Download className="h-4 w-4" />
+                            Download All Floor Plans
+                          </Button>
+                          
+                          <Button 
+                            onClick={() => {
+                              setSqft("");
+                              setBhk("");
+                              setFacing("");
+                              setWidth("");
+                              setLength("");
+                              setFloors("1");
+                              setGeneratedPlan("");
+                              setCurrentPlanId(null);
+                              setProgressStatus("idle");
+                              setProgressMessage("");
+                            }}
+                            className="w-full gap-2"
+                          >
+                            <Sparkles className="h-4 w-4" />
+                            Generate New Plan
+                          </Button>
                         </div>
-                        <Button 
-                          onClick={() => {
-                            const a = document.createElement('a');
-                            a.href = images.floorPlan;
-                            a.download = `floor-plan-${bhk}BHK-${sqft}sqft.png`;
-                            a.click();
-                          }}
-                          className="w-full gap-2"
-                          variant="outline"
-                        >
-                          <Download className="h-4 w-4" />
-                          Download Floor Plan
-                        </Button>
-                        <Button 
-          onClick={() => {
-            // Reset form for new plan
-            setSqft("");
-            setBhk("");
-            setFacing("");
-            setWidth("");
-            setLength("");
-            setGeneratedPlan("");
-            setCurrentPlanId(null);
-            setProgressStatus("idle");
-            setProgressMessage("");
-          }}
-                          className="w-full gap-2"
-                        >
-                          <Sparkles className="h-4 w-4" />
-                          Generate New Plan
-                        </Button>
-                      </div>
-                    );
+                      );
+                    }
+                    
+                    // Old format with single floorPlan
+                    if (data.floorPlan) {
+                      return (
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <h4 className="text-sm font-medium">Floor Plan</h4>
+                            <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden">
+                              <img 
+                                src={data.floorPlan} 
+                                alt="Floor plan"
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                          </div>
+                          <Button 
+                            onClick={() => {
+                              const a = document.createElement('a');
+                              a.href = data.floorPlan;
+                              a.download = `floor-plan-${bhk}BHK-${sqft}sqft.png`;
+                              a.click();
+                            }}
+                            className="w-full gap-2"
+                            variant="outline"
+                          >
+                            <Download className="h-4 w-4" />
+                            Download Floor Plan
+                          </Button>
+                          <Button 
+                            onClick={() => {
+                              setSqft("");
+                              setBhk("");
+                              setFacing("");
+                              setWidth("");
+                              setLength("");
+                              setFloors("1");
+                              setGeneratedPlan("");
+                              setCurrentPlanId(null);
+                              setProgressStatus("idle");
+                              setProgressMessage("");
+                            }}
+                            className="w-full gap-2"
+                          >
+                            <Sparkles className="h-4 w-4" />
+                            Generate New Plan
+                          </Button>
+                        </div>
+                      );
+                    }
+                    
+                    throw new Error("Unknown format");
                   } catch {
-                    // Fallback for old single image format
+                    // Fallback for old single image format (raw base64/url)
                     return (
                       <>
                         <div className="relative w-full aspect-square bg-muted rounded-lg overflow-hidden">
@@ -625,18 +715,18 @@ const Architect = () => {
                           Download
                         </Button>
                         <Button 
-          onClick={() => {
-            // Reset form for new plan
-            setSqft("");
-            setBhk("");
-            setFacing("");
-            setWidth("");
-            setLength("");
-            setGeneratedPlan("");
-            setCurrentPlanId(null);
-            setProgressStatus("idle");
-            setProgressMessage("");
-          }}
+                          onClick={() => {
+                            setSqft("");
+                            setBhk("");
+                            setFacing("");
+                            setWidth("");
+                            setLength("");
+                            setFloors("1");
+                            setGeneratedPlan("");
+                            setCurrentPlanId(null);
+                            setProgressStatus("idle");
+                            setProgressMessage("");
+                          }}
                           className="w-full gap-2"
                         >
                           <Sparkles className="h-4 w-4" />

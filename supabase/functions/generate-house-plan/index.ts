@@ -51,10 +51,10 @@ serve(async (req) => {
       );
     }
     
-    const apiKey = Deno.env.get("FREEPIK_API_KEY");
+    const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "Freepik API key not configured", success: false }),
+        JSON.stringify({ error: "Lovable API key not configured", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -69,183 +69,182 @@ serve(async (req) => {
       ? `Plot dimensions: ${width} feet × ${length} feet (${sqft} sq ft total).` 
       : `Total area: ${sqft} square feet.`;
     
-    // Define room requirements based on BHK and floors
-    const getFloorWiseLayout = (bhk: number, floors: number) => {
+    // Calculate area per floor
+    const areaPerFloor = Math.round(sqft / floors);
+    
+    // Define floor names
+    const floorNames = ['Ground Floor', 'First Floor', 'Second Floor', 'Third Floor', 'Fourth Floor'];
+    
+    // Define room distribution based on BHK and floors (duplex style)
+    const getRoomDistribution = (bhk: number, floors: number, floorIndex: number) => {
+      const totalBedrooms = bhk;
+      
       if (floors === 1) {
-        const layouts: Record<number, string> = {
-          1: "Ground Floor: 1 master bedroom with attached bathroom, 1 living room, 1 kitchen with dining area",
-          2: "Ground Floor: 1 master bedroom with attached bathroom, 1 guest bedroom, 1 common bathroom, 1 living room, 1 kitchen with dining area",
-          3: "Ground Floor: 1 master bedroom with attached bathroom, 2 bedrooms, 2 bathrooms, 1 living room, 1 kitchen with dining area, balcony",
-          4: "Ground Floor: 1 master bedroom with attached bathroom, 3 bedrooms, 3 bathrooms, 1 large living room, 1 kitchen with dining area, balconies",
-          5: "Ground Floor: 1 master suite with attached bathroom and walk-in closet, 4 bedrooms, 4 bathrooms, 1 large living room, 1 family room, 1 kitchen with breakfast area, 1 formal dining room, balconies, pooja room"
+        return {
+          bedrooms: totalBedrooms,
+          hasKitchen: true,
+          hasLivingRoom: true,
+          hasDiningArea: true,
+          hasStairsUp: false,
+          hasStairsDown: false,
+          bathrooms: Math.ceil(totalBedrooms / 2) + 1
         };
-        return layouts[bhk] || `Ground Floor: ${bhk} bedrooms with proportional bathrooms, living areas, kitchen, and dining space`;
       }
       
-      // Multi-floor layouts - duplex style
-      const bedroomsPerFloor = Math.ceil(bhk / floors);
-      const groundFloorBedrooms = Math.min(1, bhk); // Usually 1 bedroom or guest room on ground floor
-      const upperFloorBedrooms = bhk - groundFloorBedrooms;
+      if (floorIndex === 0) {
+        const groundFloorBedrooms = totalBedrooms >= 3 ? 1 : 0;
+        return {
+          bedrooms: groundFloorBedrooms,
+          hasKitchen: true,
+          hasLivingRoom: true,
+          hasDiningArea: true,
+          hasStairsUp: true,
+          hasStairsDown: false,
+          bathrooms: groundFloorBedrooms > 0 ? 2 : 1
+        };
+      }
       
-      let layout = `
-GROUND FLOOR (Common Areas + ${groundFloorBedrooms > 0 ? '1 Guest Bedroom' : 'No Bedroom'}):
-- Living Room (main gathering space)
-- Kitchen with Dining Area (ONLY kitchen in the house)
-- 1 Common Bathroom
-${groundFloorBedrooms > 0 ? '- 1 Guest Bedroom' : ''}
-- Staircase leading to upper floors (clearly marked with arrow)
-- Main entrance facing ${facing}`;
-
-      if (floors >= 2) {
-        const firstFloorBedrooms = Math.min(Math.ceil(upperFloorBedrooms / (floors - 1)), upperFloorBedrooms);
-        layout += `
-
-FIRST FLOOR (Bedroom Level):
-- ${firstFloorBedrooms} Bedroom(s) ${firstFloorBedrooms > 0 ? '(including Master Bedroom with attached bathroom)' : ''}
-- ${Math.ceil(firstFloorBedrooms / 2)} Bathroom(s)
-- Staircase connection from Ground Floor (marked)
-${floors > 2 ? '- Staircase leading to upper floor' : ''}
-- Balcony`;
-      }
-
-      if (floors >= 3) {
-        const remainingBedrooms = upperFloorBedrooms - Math.ceil(upperFloorBedrooms / (floors - 1));
-        const secondFloorBedrooms = Math.min(Math.ceil(remainingBedrooms / (floors - 2)), remainingBedrooms);
-        layout += `
-
-SECOND FLOOR (Bedroom Level):
-- ${secondFloorBedrooms > 0 ? secondFloorBedrooms : 1} Bedroom(s)
-- ${Math.max(1, Math.ceil(secondFloorBedrooms / 2))} Bathroom(s)
-- Staircase connection from First Floor (marked)
-${floors > 3 ? '- Staircase leading to upper floor' : ''}
-- Balcony or Terrace`;
-      }
-
-      if (floors >= 4) {
-        layout += `
-
-THIRD FLOOR (Additional Space):
-- 1-2 Bedroom(s) or Study Room
-- 1 Bathroom
-- Staircase connection from Second Floor (marked)
-${floors > 4 ? '- Staircase leading to terrace' : ''}
-- Open Terrace area`;
-      }
-
-      if (floors >= 5) {
-        layout += `
-
-FOURTH FLOOR (Top Level):
-- Open Terrace / Roof Garden
-- Utility Room or Servant Quarter
-- 1 Bathroom
-- Staircase connection from Third Floor (marked)`;
-      }
-
-      return layout;
+      const remainingBedrooms = totalBedrooms - (totalBedrooms >= 3 ? 1 : 0);
+      const upperFloors = floors - 1;
+      const bedroomsPerUpperFloor = Math.ceil(remainingBedrooms / upperFloors);
+      const bedroomsForThisFloor = Math.min(
+        bedroomsPerUpperFloor,
+        remainingBedrooms - (bedroomsPerUpperFloor * (floorIndex - 1))
+      );
+      
+      return {
+        bedrooms: Math.max(1, bedroomsForThisFloor),
+        hasKitchen: false,
+        hasLivingRoom: false,
+        hasDiningArea: false,
+        hasStairsUp: floorIndex < floors - 1,
+        hasStairsDown: true,
+        bathrooms: Math.max(1, Math.ceil(bedroomsForThisFloor / 2))
+      };
     };
 
-    const floorInfo = floors > 1 
-      ? `This is a ${floors}-story DUPLEX/MULTI-STORY building. Generate ${floors} SEPARATE floor plan images arranged VERTICALLY, one below the other, clearly showing each floor. Each floor must be clearly labeled ("GROUND FLOOR", "FIRST FLOOR", "SECOND FLOOR", etc.). Show STAIRCASE positions on each floor connecting to the floor above/below with directional arrows.` 
-      : "This is a single-story building with all rooms on one level.";
+    const generateFloorPrompt = (floorIndex: number, totalFloors: number) => {
+      const floorName = floorNames[floorIndex];
+      const distribution = getRoomDistribution(bhk, totalFloors, floorIndex);
+      
+      let roomDetails = `${floorName} Interior Layout:\n`;
+      
+      if (distribution.hasLivingRoom) {
+        roomDetails += `- Living Room (main gathering space)\n`;
+      }
+      if (distribution.hasKitchen) {
+        roomDetails += `- Kitchen with Dining Area (THE ONLY KITCHEN in the entire house)\n`;
+      }
+      if (distribution.bedrooms > 0) {
+        if (floorIndex === 0 && totalFloors > 1) {
+          roomDetails += `- ${distribution.bedrooms} Guest Bedroom\n`;
+        } else if (floorIndex === 1 && totalFloors > 1) {
+          roomDetails += `- Master Bedroom with attached bathroom and walk-in closet\n`;
+          if (distribution.bedrooms > 1) {
+            roomDetails += `- ${distribution.bedrooms - 1} additional Bedroom(s)\n`;
+          }
+        } else {
+          roomDetails += `- ${distribution.bedrooms} Bedroom(s)\n`;
+        }
+      }
+      roomDetails += `- ${distribution.bathrooms} Bathroom(s)\n`;
+      
+      if (distribution.hasStairsUp) {
+        roomDetails += `- STAIRCASE going UP (clearly marked with "UP ↑" arrow)\n`;
+      }
+      if (distribution.hasStairsDown) {
+        roomDetails += `- STAIRCASE coming from DOWN (clearly marked with "DOWN ↓" arrow)\n`;
+      }
+      
+      if (floorIndex > 0) {
+        roomDetails += `- Balcony or Terrace area\n`;
+      }
+      
+      return `Create a professional 2D architectural floor plan for "${floorName}" of a ${bhk} BHK ${totalFloors > 1 ? 'DUPLEX' : ''} residential house.
 
-    const prompt = `Create ${floors} SEPARATE professional architectural floor plans for a ${bhk} BHK ${floors > 1 ? 'DUPLEX/MULTI-STORY' : ''} residential house, ${facing} facing. ${dimensionDetails}
+${dimensionDetails}
+This floor area: approximately ${areaPerFloor} sq ft.
+House facing: ${facing}
 
-${floorInfo}
+ROOM LAYOUT FOR THIS FLOOR:
+${roomDetails}
 
-CRITICAL REQUIREMENTS:
-1. ONLY ONE KITCHEN in the entire house (on Ground Floor)
-2. Bedrooms DISTRIBUTED across floors (not all on one floor)
-3. STAIRCASE clearly shown on each floor with UP/DOWN arrows
-4. Each floor plan must be SEPARATE and CLEARLY LABELED
+CRITICAL DESIGN REQUIREMENTS:
+1. ${distribution.hasKitchen ? 'This floor has THE ONLY KITCHEN in the house' : 'NO KITCHEN on this floor'}
+2. ${distribution.hasStairsUp || distribution.hasStairsDown ? 'STAIRCASE MUST be clearly visible with directional arrows' : 'Single floor - no stairs'}
+3. Clear room labels in ENGLISH for every room
+4. Wall thickness shown (8-12 inches)
+5. Door openings with swing direction
+6. Window placements marked
 
-FLOOR-WISE ROOM DISTRIBUTION:
-${getFloorWiseLayout(bhk, floors)}
+VASTU COMPLIANCE for ${facing} facing:
+- ${floorIndex === 0 ? 'Main entrance on ' + facing + ' side' : 'Staircase in South, West, or Southwest'}
+- ${distribution.hasKitchen ? 'Kitchen in Southeast corner (Agni element)' : ''}
+- ${distribution.bedrooms > 0 && floorIndex > 0 ? 'Master Bedroom in Southwest' : ''}
+- Bathrooms in Northwest or Southeast
 
-VASTU SHASTRA COMPLIANCE (mandatory):
-- Main entrance: ${facing} facing with proper placement based on Vastu
-- Living Room: North or East zones for prosperity
-- Kitchen: Southeast corner (Agni/fire element) - GROUND FLOOR ONLY
-- Master Bedroom: Southwest corner (stability and strength) - preferably First Floor
-- Other Bedrooms: West, South, or Northwest - distributed on upper floors
-- Bathrooms: Northwest or Southeast (never Northeast)
-- Pooja/Prayer Room: Northeast corner (Ishan corner, most sacred)
-- Staircase: South, West, or Southwest (never Northeast)
+VISUAL STYLE:
+- Professional architectural blueprint style
+- Black lines on white background
+- Top-down view only
+- Clean, readable room labels
+- Floor name "${floorName.toUpperCase()}" clearly written at the top
+- Compass rose showing N, E, S, W directions
+- Scale notation (1:100)
+${distribution.hasStairsUp ? '- "STAIRS UP ↑" label near staircase' : ''}
+${distribution.hasStairsDown ? '- "STAIRS DOWN ↓" label near staircase' : ''}
 
-ARCHITECTURAL DETAILS FOR EACH FLOOR:
-- Clear room labels for each space
-- Wall thickness shown (8-12 inches)
-- Door openings with swing direction arrows
-- Window placements marked
-- STAIRCASE position clearly marked with UP/DOWN arrows
-- Furniture layout suggestions
-- Compass rose showing all 8 directions (N, NE, E, SE, S, SW, W, NW)
-- Dimension lines with measurements
-- Scale notation (e.g., 1:100)
-- Floor label (GROUND FLOOR, FIRST FLOOR, etc.)
+Generate ONLY the ${floorName} interior layout. Ultra high resolution architectural drawing.`;
+    };
 
-STYLE: Professional architectural blueprint, black lines on white background, technical drawing style, top-down view, clean labels, ${floors} separate floor plans arranged vertically, total area ${sqft} sq ft distributed across ${floors} floors.`;
+    console.log(`Generating ${floors} separate floor plans...`);
 
-    console.log("Generating floor plan with Freepik...");
+    const floorPlanImages: string[] = [];
+    
+    for (let i = 0; i < floors; i++) {
+      const floorPrompt = generateFloorPrompt(i, floors);
+      console.log(`Generating ${floorNames[i]} plan...`);
 
-    const freepikRes = await fetch(
-      "https://api.freepik.com/v1/ai/text-to-image",
-      {
+      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: {
-          "x-freepik-api-key": apiKey,
+          "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          prompt: prompt,
-          negative_prompt: "blurry, low quality, distorted",
-          styling: {
-            style: "photo"
-          },
-          image: {
-            size: "square_1_1"
-          }
+          model: "google/gemini-2.5-flash-image-preview",
+          messages: [{ role: "user", content: floorPrompt }],
+          modalities: ["image", "text"]
         })
-      }
-    );
+      });
 
-    const data = await freepikRes.json();
+      const data = await response.json();
 
-    if (!freepikRes.ok) {
-      console.error("Freepik error:", data);
-      
-      if (freepikRes.status === 429) {
-        return new Response(
-          JSON.stringify({ error: "AI service at capacity. Try again in a few minutes.", success: false }),
-          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+      if (!response.ok) {
+        console.error(`Error generating ${floorNames[i]}:`, data);
+        throw new Error(data.error?.message || `Failed to generate ${floorNames[i]} plan`);
       }
+
+      const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
       
-      return new Response(
-        JSON.stringify({ 
-          error: data.message || "Failed to generate floor plan. Please check your Freepik API key.", 
-          success: false 
-        }),
-        { status: freepikRes.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      if (!imageUrl) {
+        console.error(`No image generated for ${floorNames[i]}:`, data);
+        throw new Error(`No image generated for ${floorNames[i]}`);
+      }
+
+      floorPlanImages.push(imageUrl);
+      console.log(`${floorNames[i]} generated successfully`);
     }
 
-    if (!data.data?.[0]?.base64) {
-      return new Response(
-        JSON.stringify({ error: "Invalid response from Freepik", success: false }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
+    console.log(`All ${floors} floor plans generated successfully`);
 
-    const floorPlanImage = `data:image/png;base64,${data.data[0].base64}`;
-    console.log("Floor plan generated successfully");
-
-    // Update database with the generated image
     const { error: updateError } = await supabaseClient
       .from("architect_plans")
       .update({
         ai_generated_file: JSON.stringify({
-          floorPlan: floorPlanImage
+          floorPlans: floorPlanImages,
+          floors: floors,
+          floorNames: floorNames.slice(0, floors)
         }),
         payment_status: "completed"
       })
@@ -256,12 +255,13 @@ STYLE: Professional architectural blueprint, black lines on white background, te
       throw updateError;
     }
 
-    console.log("Plan updated successfully with image");
+    console.log("Plan updated successfully with all floor images");
 
     return new Response(
       JSON.stringify({ 
         success: true,
-        floorPlan: floorPlanImage
+        floorPlans: floorPlanImages,
+        floors: floors
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
