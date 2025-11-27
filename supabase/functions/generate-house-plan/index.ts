@@ -222,6 +222,19 @@ Generate ONLY the ${floorName} interior layout. Ultra high resolution architectu
 
       if (!response.ok) {
         console.error(`Error generating ${floorNames[i]}:`, data);
+        
+        // Handle payment/credit issues
+        if (response.status === 402 || data.type === "payment_required") {
+          return new Response(
+            JSON.stringify({ 
+              error: "AI service requires additional credits. Please contact support or add credits to your Lovable workspace to continue generating floor plans.",
+              success: false,
+              errorType: "payment_required"
+            }),
+            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        
         throw new Error(data.error?.message || `Failed to generate ${floorNames[i]} plan`);
       }
 

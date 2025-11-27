@@ -370,7 +370,9 @@ const Admin = () => {
           let errorMessage = "Failed to generate floor plan. Please try again.";
           
           // Handle specific error types
-          if (genError.message?.includes("fetch failed")) {
+          if (genError.message?.includes("payment") || genError.message?.includes("credits")) {
+            errorMessage = "AI service requires additional credits. Please add credits to your Lovable workspace to continue generating floor plans. Visit Settings → Workspace → Usage.";
+          } else if (genError.message?.includes("fetch failed")) {
             errorMessage = "Network error. Please check your connection and try again.";
           } else if (genError.message?.includes("timeout")) {
             errorMessage = "Generation timed out. The AI service may be busy. Please try again in a few minutes.";
@@ -386,13 +388,22 @@ const Admin = () => {
             variant: "destructive",
             title: "Generation failed",
             description: errorMessage,
+            duration: 8000,
           });
         } else if (data && !data.success) {
           // Handle error from the function response body
+          let errorMessage = data.error || "An unexpected error occurred";
+          
+          // Handle payment/credit errors from response
+          if (data.errorType === "payment_required" || errorMessage.includes("credits")) {
+            errorMessage = "AI service requires additional credits. Please add credits to your Lovable workspace to continue generating floor plans. Visit Settings → Workspace → Usage.";
+          }
+          
           toast({
             variant: "destructive",
             title: "Generation failed",
-            description: data.error || "An unexpected error occurred",
+            description: errorMessage,
+            duration: 8000,
           });
         } else {
           toast({
