@@ -155,6 +155,11 @@ serve(async (req) => {
       
       let roomDetails = `${floorName} Interior Layout (${distribution.bedrooms} bedroom(s) on this floor):\n`;
       
+      // Add main entrance only on ground floor
+      if (floorIndex === 0) {
+        roomDetails += `- MAIN ENTRANCE / ENTRY DOOR (clearly marked on ${facing} side of house)\n`;
+      }
+      
       if (distribution.hasLivingRoom) {
         roomDetails += `- Living Room (main gathering space)\n`;
       }
@@ -180,10 +185,10 @@ serve(async (req) => {
       roomDetails += `- ${distribution.bathrooms} Bathroom(s)\n`;
       
       if (distribution.hasStairsUp) {
-        roomDetails += `- STAIRCASE going UP to next floor (clearly marked with "UP ↑" arrow)\n`;
+        roomDetails += `- STAIRCASE going UP to next floor (clearly visible with "UP ↑" arrow and connecting to floor above)\n`;
       }
       if (distribution.hasStairsDown) {
-        roomDetails += `- STAIRCASE coming DOWN from previous floor (clearly marked with "DOWN ↓" arrow)\n`;
+        roomDetails += `- STAIRCASE coming DOWN from floor below (clearly visible with "DOWN ↓" arrow and connecting to floor below)\n`;
       }
       
       if (floorIndex > 0) {
@@ -211,11 +216,12 @@ DRAWING REQUIREMENTS:
 - 2D top-down view ONLY (looking down at floor from ceiling)
 - Show interior walls dividing rooms
 - Label each room clearly: ${distribution.bedrooms > 0 ? `${distribution.bedrooms} Bedroom(s), ` : ''}${distribution.hasKitchen ? 'Kitchen, ' : ''}${distribution.hasLivingRoom ? 'Living Room, ' : ''}${distribution.bathrooms} Bathroom(s)
+${floorIndex === 0 ? `- Show MAIN ENTRANCE DOOR on ${facing} side with clear door symbol and "ENTRANCE" label` : ''}
 - Show door locations with swing arcs
 - Show window positions on exterior walls
 - Include furniture layout indicators
-${distribution.hasStairsUp ? '- Show staircase going UP with arrow ↑' : ''}
-${distribution.hasStairsDown ? '- Show staircase coming from DOWN with arrow ↓' : ''}
+${distribution.hasStairsUp ? '- Show staircase going UP with thick arrow ↑ and label "TO UPPER FLOOR"' : ''}
+${distribution.hasStairsDown ? '- Show staircase coming DOWN with thick arrow ↓ and label "FROM LOWER FLOOR"' : ''}
 
 MUST NOT INCLUDE:
 - NO exterior building view
