@@ -445,7 +445,7 @@ const Architect = () => {
             <div className="pt-4 border-t space-y-4">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">2D Floor Plan</span>
+                  <span className="text-sm text-muted-foreground">Architectural Floor Plan</span>
                   <span className="text-lg font-semibold">₹100</span>
                 </div>
                 <Button 
@@ -456,7 +456,7 @@ const Architect = () => {
                   variant="outline"
                 >
                   <Sparkles className="h-4 w-4" />
-                  {generating ? "Generating..." : "Generate 2D Plan"}
+                  {generating ? "Generating..." : "Generate Plan"}
                 </Button>
               </div>
 
