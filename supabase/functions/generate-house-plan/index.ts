@@ -195,16 +195,16 @@ serve(async (req) => {
         roomDetails += `- Balcony or Terrace area\n`;
       }
       
-      return `2D INTERIOR FLOOR PLAN - TOP DOWN VIEW ONLY - NO EXTERIOR - NO 3D
+      return `HAND-DRAWN ARCHITECTURAL SKETCH - TOP DOWN VIEW ONLY - NO EXTERIOR - NO 3D
 
-*** THIS MUST BE A 2D ARCHITECTURAL BLUEPRINT SHOWING INTERIOR ROOM LAYOUT FROM ABOVE ***
-*** DO NOT GENERATE: Exterior views, 3D renders, building facades, house fronts ***
+*** THIS MUST BE A BEAUTIFUL HAND-DRAWN SKETCH SHOWING INTERIOR ROOM LAYOUT FROM ABOVE ***
+*** DO NOT GENERATE: Exterior views, 3D renders, building facades, house fronts, photorealistic renderings ***
 
-Create a 2D INTERIOR floor plan blueprint for "${floorName}" showing rooms from TOP-DOWN bird's eye view.
+Create a beautiful hand-drawn architectural SKETCH for "${floorName}" showing rooms from TOP-DOWN bird's eye view.
 
-TYPE: 2D architectural blueprint / floor plan drawing
+TYPE: Hand-drawn architectural sketch / artistic floor plan
 VIEW: Top-down / bird's eye view looking straight down at the floor
-STYLE: Technical architectural drawing with black lines on white background
+STYLE: Beautiful hand-drawn sketch with clean lines, artistic touches, warm aesthetic, pencil or ink drawing style
 
 ${dimensionDetails}
 Floor area: ${areaPerFloor} sq ft.
@@ -212,25 +212,28 @@ Floor area: ${areaPerFloor} sq ft.
 ROOMS TO SHOW ON THIS FLOOR (interior layout):
 ${roomDetails}
 
-DRAWING REQUIREMENTS:
-- 2D top-down view ONLY (looking down at floor from ceiling)
-- Show interior walls dividing rooms
-- Label each room clearly: ${distribution.bedrooms > 0 ? `${distribution.bedrooms} Bedroom(s), ` : ''}${distribution.hasKitchen ? 'Kitchen, ' : ''}${distribution.hasLivingRoom ? 'Living Room, ' : ''}${distribution.bathrooms} Bathroom(s)
-${floorIndex === 0 ? `- Show MAIN ENTRANCE DOOR on ${facing} side with clear door symbol and "ENTRANCE" label` : ''}
+SKETCH REQUIREMENTS:
+- Top-down hand-drawn sketch ONLY (looking down at floor from ceiling)
+- Show interior walls with clean, artistic line work
+- Label each room clearly with hand-written style text: ${distribution.bedrooms > 0 ? `${distribution.bedrooms} Bedroom(s), ` : ''}${distribution.hasKitchen ? 'Kitchen, ' : ''}${distribution.hasLivingRoom ? 'Living Room, ' : ''}${distribution.bathrooms} Bathroom(s)
+${floorIndex === 0 ? `- Show MAIN ENTRANCE DOOR on ${facing} side with door symbol and "ENTRANCE" label` : ''}
 - Show door locations with swing arcs
 - Show window positions on exterior walls
-- Include furniture layout indicators
-${distribution.hasStairsUp ? '- Show staircase going UP with thick arrow ↑ and label "TO UPPER FLOOR"' : ''}
-${distribution.hasStairsDown ? '- Show staircase coming DOWN with thick arrow ↓ and label "FROM LOWER FLOOR"' : ''}
+- Include furniture layout with sketched furniture pieces
+${distribution.hasStairsUp ? '- Show staircase going UP with arrow ↑ and label "TO UPPER FLOOR"' : ''}
+${distribution.hasStairsDown ? '- Show staircase coming DOWN with arrow ↓ and label "FROM LOWER FLOOR"' : ''}
+- Use warm, inviting sketch aesthetic with accurate proportions
+- Make it beautiful and professional but hand-drawn in style
 
 MUST NOT INCLUDE:
 - NO exterior building view
-- NO 3D perspective
+- NO 3D perspective or 3D rendering
+- NO photorealistic rendering or 2D rendering
 - NO facade or front elevation
 - NO outside landscaping
 - NO cars or streets
 
-This is a technical 2D floor plan blueprint showing ONLY the interior room arrangement from above.`;
+This is a beautiful hand-drawn architectural sketch showing ONLY the interior room arrangement from above.`;
     };
 
     console.log(`Generating ${floors} separate floor plans with Freepik...`);
@@ -249,9 +252,9 @@ This is a technical 2D floor plan blueprint showing ONLY the interior room arran
         },
         body: JSON.stringify({
           prompt: floorPrompt,
-          negative_prompt: "exterior view, building facade, 3D render, house front, outside view, street view, cars, landscaping, trees, perspective view, isometric, blurry, low quality, distorted, multiple floors in one image",
+          negative_prompt: "exterior view, building facade, 3D render, 3D rendering, 2D rendering, photorealistic, house front, outside view, street view, cars, landscaping, trees, perspective view, isometric, blurry, low quality, distorted, multiple floors in one image, realistic photo",
           styling: {
-            style: "digital-art"
+            style: "sketch"
           },
           image: {
             size: "square_1_1"
