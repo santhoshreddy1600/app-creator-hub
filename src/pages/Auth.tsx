@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Home } from "lucide-react";
+import { Home, KeyRound } from "lucide-react";
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -23,6 +23,15 @@ const Auth = () => {
   const [otpSent, setOtpSent] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
+  
+  // Reset password state
+  const [resetPhone, setResetPhone] = useState("");
+  const [resetOtp, setResetOtp] = useState("");
+  const [resetOtpSent, setResetOtpSent] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetResendCountdown, setResetResendCountdown] = useState(0);
   
   const formatPhoneNumber = (value: string) => {
     // Remove all non-digits
@@ -59,6 +68,16 @@ const Auth = () => {
       return () => clearTimeout(timer);
     }
   }, [resendCountdown]);
+
+  // Reset countdown timer effect
+  useEffect(() => {
+    if (resetResendCountdown > 0) {
+      const timer = setTimeout(() => {
+        setResetResendCountdown(resetResendCountdown - 1);
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resetResendCountdown]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -233,6 +252,121 @@ const Auth = () => {
     }
   };
 
+  const handleSendResetOTP = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setResetLoading(true);
+
+    try {
+      if (!resetPhone || !/^\d{10}$/.test(resetPhone)) {
+        throw new Error("Please enter a valid 10-digit mobile number");
+      }
+
+      const fullPhone = `+91${resetPhone}`;
+
+      const { data, error } = await supabase.functions.invoke('send-otp', {
+        body: { phone: fullPhone }
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      setResetOtpSent(true);
+      setResetResendCountdown(60);
+      
+      toast({
+        title: "OTP Sent!",
+        description: "Check your phone for the password reset code.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message,
+      });
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  const handleResendResetOTP = async () => {
+    setResetOtp("");
+    await handleSendResetOTP();
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetLoading(true);
+
+    try {
+      if (!resetOtp || !/^\d{6}$/.test(resetOtp)) {
+        throw new Error("Please enter a valid 6-digit OTP");
+      }
+
+      if (newPassword.length < 6) {
+        throw new Error("Password must be at least 6 characters long");
+      }
+
+      if (newPassword !== confirmPassword) {
+        throw new Error("Passwords do not match");
+      }
+
+      const fullPhone = `+91${resetPhone}`;
+
+      // Verify OTP
+      const { data: verifyData, error: verifyError } = await supabase.functions.invoke('verify-otp', {
+        body: { 
+          phone: fullPhone,
+          otp: resetOtp 
+        }
+      });
+
+      if (verifyError) throw verifyError;
+      if (verifyData?.error) throw new Error(verifyData.error);
+
+      // Update password using the session
+      if (verifyData?.access_token && verifyData?.refresh_token) {
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: verifyData.access_token,
+          refresh_token: verifyData.refresh_token,
+        });
+
+        if (sessionError) throw sessionError;
+
+        // Update the password
+        const { error: updateError } = await supabase.auth.updateUser({
+          password: newPassword
+        });
+
+        if (updateError) throw updateError;
+
+        toast({
+          title: "Password Reset Successful!",
+          description: "Your password has been updated. You can now log in.",
+        });
+
+        // Reset form and navigate to login
+        setResetPhone("");
+        setResetOtp("");
+        setResetOtpSent(false);
+        setNewPassword("");
+        setConfirmPassword("");
+        
+        // Sign out to ensure they log in with new password
+        await supabase.auth.signOut();
+      } else {
+        throw new Error("Failed to establish session");
+      }
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Password Reset Failed",
+        description: error.message,
+      });
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted p-4">
       <div className="absolute top-4 right-4">
@@ -260,9 +394,10 @@ const Auth = () => {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="email" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="email">Email/Phone</TabsTrigger>
               <TabsTrigger value="otp">Phone OTP</TabsTrigger>
+              <TabsTrigger value="reset">Reset Password</TabsTrigger>
             </TabsList>
             
             <TabsContent value="email" className="space-y-4">
@@ -410,6 +545,127 @@ const Auth = () => {
                         setOtpSent(false);
                         setOtp("");
                         setResendCountdown(0);
+                      }}
+                    >
+                      Change Number
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </TabsContent>
+            
+            <TabsContent value="reset" className="space-y-4">
+              {!resetOtpSent ? (
+                <form onSubmit={handleSendResetOTP} className="space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 mb-4">
+                      <KeyRound className="h-5 w-5 text-primary" />
+                      <Label className="text-base font-semibold">Reset Password</Label>
+                    </div>
+                    <Label htmlFor="resetPhone">Mobile Number</Label>
+                    <div className="flex gap-2">
+                      <div className="flex items-center px-3 border border-input rounded-md bg-muted">
+                        <span className="text-sm font-medium">+91</span>
+                      </div>
+                      <Input
+                        id="resetPhone"
+                        type="tel"
+                        placeholder="9876543210"
+                        value={resetPhone}
+                        onChange={(e) => {
+                          const value = e.target.value.replace(/\D/g, '');
+                          if (value.length <= 10) {
+                            setResetPhone(value);
+                          }
+                        }}
+                        maxLength={10}
+                        required
+                        className="flex-1"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Enter the mobile number you used to register
+                    </p>
+                  </div>
+                  <Button type="submit" className="w-full" disabled={resetLoading}>
+                    {resetLoading ? "Sending..." : "Send OTP"}
+                  </Button>
+                </form>
+              ) : (
+                <form onSubmit={handleResetPassword} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="resetOtp">Enter OTP</Label>
+                    <Input
+                      id="resetOtp"
+                      type="text"
+                      placeholder="Enter 6-digit code"
+                      value={resetOtp}
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '');
+                        if (value.length <= 6) {
+                          setResetOtp(value);
+                        }
+                      }}
+                      maxLength={6}
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      OTP sent to +91{resetPhone}
+                    </p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="newPassword">New Password</Label>
+                    <Input
+                      id="newPassword"
+                      type="password"
+                      placeholder="Enter new password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="confirmPassword">Confirm Password</Label>
+                    <Input
+                      id="confirmPassword"
+                      type="password"
+                      placeholder="Confirm new password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                  
+                  <Button type="submit" className="w-full" disabled={resetLoading}>
+                    {resetLoading ? "Resetting..." : "Reset Password"}
+                  </Button>
+                  
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={handleResendResetOTP}
+                      disabled={resetLoading || resetResendCountdown > 0}
+                    >
+                      {resetResendCountdown > 0 
+                        ? `Resend in ${resetResendCountdown}s` 
+                        : "Resend OTP"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        setResetOtpSent(false);
+                        setResetOtp("");
+                        setNewPassword("");
+                        setConfirmPassword("");
+                        setResetResendCountdown(0);
                       }}
                     >
                       Change Number

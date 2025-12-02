@@ -76,6 +76,10 @@ const Admin = () => {
   const [allUsers, setAllUsers] = useState<AgentProfile[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   
+  // All properties state
+  const [allProperties, setAllProperties] = useState<any[]>([]);
+  const [loadingProperties, setLoadingProperties] = useState(false);
+  
   // Site posts state
   const [postTitle, setPostTitle] = useState("");
   const [postLocation, setPostLocation] = useState("");
@@ -135,6 +139,7 @@ const Admin = () => {
       fetchPlans();
       fetchAgents();
       fetchAllUsers();
+      fetchAllProperties();
       fetchSitePosts();
     };
 
@@ -231,6 +236,62 @@ const Admin = () => {
       });
     } finally {
       setLoadingUsers(false);
+    }
+  };
+
+  const fetchAllProperties = async () => {
+    setLoadingProperties(true);
+    try {
+      const { data, error } = await supabase
+        .from("properties")
+        .select(`
+          *,
+          profiles (
+            full_name,
+            phone
+          )
+        `)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      setAllProperties(data || []);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error fetching properties",
+        description: error.message,
+      });
+    } finally {
+      setLoadingProperties(false);
+    }
+  };
+
+  const handleDeleteProperty = async (propertyId: string) => {
+    if (!confirm("Are you sure you want to delete this property? This action cannot be undone.")) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from("properties")
+        .delete()
+        .eq("id", propertyId);
+
+      if (error) throw error;
+
+      toast({
+        title: "Property deleted",
+        description: "The property has been successfully deleted.",
+      });
+
+      fetchAllProperties();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error deleting property",
+        description: error.message,
+      });
     }
   };
 
@@ -831,6 +892,81 @@ const Admin = () => {
                         <TableCell>{user.phone}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {new Date(user.created_at).toLocaleDateString()}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* All Properties Management */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              <CardTitle>All Properties</CardTitle>
+            </div>
+            <CardDescription>
+              View and manage all properties posted by users
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loadingProperties ? (
+              <p className="text-center text-muted-foreground py-8">Loading properties...</p>
+            ) : allProperties.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No properties posted yet</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">S.No</TableHead>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Owner</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {allProperties.map((property, index) => (
+                      <TableRow key={property.id}>
+                        <TableCell className="font-medium text-muted-foreground">
+                          {index + 1}
+                        </TableCell>
+                        <TableCell className="font-medium max-w-xs truncate">
+                          {property.title}
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                            <p className="font-medium">{property.profiles?.full_name || "N/A"}</p>
+                            <p className="text-xs text-muted-foreground">{property.profiles?.phone}</p>
+                          </div>
+                        </TableCell>
+                        <TableCell className="max-w-xs truncate">{property.location}</TableCell>
+                        <TableCell className="font-medium">₹{property.price.toLocaleString()}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{property.bhk} BHK</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={property.is_active ? "default" : "secondary"}>
+                            {property.is_active ? "Active" : "Inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteProperty(property.id)}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))}
