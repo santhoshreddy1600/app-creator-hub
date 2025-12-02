@@ -94,7 +94,18 @@ const Auth = () => {
           },
         });
 
-        if (error) throw error;
+        if (error) {
+          if (error.message.includes("duplicate") || error.message.includes("unique constraint") || error.message.includes("profiles_phone_key")) {
+            throw new Error("This phone number is already registered. Please use a different phone number.");
+          }
+          if (error.message.includes("Database error saving new user")) {
+            throw new Error("This phone number or email is already registered. Please use different credentials.");
+          }
+          if (error.message.includes("already registered")) {
+            throw new Error("This email is already registered. Please use a different email or try logging in.");
+          }
+          throw error;
+        }
 
         toast({
           title: "Account created!",
