@@ -195,16 +195,16 @@ serve(async (req) => {
         roomDetails += `- Balcony or Terrace area\n`;
       }
       
-      return `HAND-DRAWN ARCHITECTURAL SKETCH - TOP DOWN VIEW ONLY - NO EXTERIOR - NO 3D
+      return `PROFESSIONAL ARCHITECTURAL FLOOR PLAN - TOP DOWN VIEW ONLY - NO EXTERIOR - NO 3D
 
-*** THIS MUST BE A BEAUTIFUL HAND-DRAWN SKETCH SHOWING INTERIOR ROOM LAYOUT FROM ABOVE ***
-*** DO NOT GENERATE: Exterior views, 3D renders, building facades, house fronts, photorealistic renderings ***
+*** THIS MUST BE A CLEAN PROFESSIONAL ARCHITECTURAL FLOOR PLAN SHOWING INTERIOR ROOM LAYOUT FROM ABOVE ***
+*** DO NOT GENERATE: Exterior views, 3D renders, building facades, house fronts, photorealistic renderings, sketches ***
 
-Create a beautiful hand-drawn architectural SKETCH for "${floorName}" showing rooms from TOP-DOWN bird's eye view.
+Create a professional architectural FLOOR PLAN for "${floorName}" showing rooms from TOP-DOWN bird's eye view.
 
-TYPE: Hand-drawn architectural sketch / artistic floor plan
+TYPE: Professional architectural floor plan / technical drawing
 VIEW: Top-down / bird's eye view looking straight down at the floor
-STYLE: Beautiful hand-drawn sketch with clean lines, artistic touches, warm aesthetic, pencil or ink drawing style
+STYLE: Clean architectural drawing with precise black lines on white background, technical blueprint style, professional architectural standards
 
 ${dimensionDetails}
 Floor area: ${areaPerFloor} sq ft.
@@ -212,28 +212,30 @@ Floor area: ${areaPerFloor} sq ft.
 ROOMS TO SHOW ON THIS FLOOR (interior layout):
 ${roomDetails}
 
-SKETCH REQUIREMENTS:
-- Top-down hand-drawn sketch ONLY (looking down at floor from ceiling)
-- Show interior walls with clean, artistic line work
-- Label each room clearly with hand-written style text: ${distribution.bedrooms > 0 ? `${distribution.bedrooms} Bedroom(s), ` : ''}${distribution.hasKitchen ? 'Kitchen, ' : ''}${distribution.hasLivingRoom ? 'Living Room, ' : ''}${distribution.bathrooms} Bathroom(s)
+ARCHITECTURAL DRAWING REQUIREMENTS:
+- Top-down architectural floor plan ONLY (looking down at floor from ceiling)
+- Show interior walls with precise black lines and wall thickness visible
+- Label each room clearly with typed architectural text: ${distribution.bedrooms > 0 ? `${distribution.bedrooms} Bedroom(s) with dimensions, ` : ''}${distribution.hasKitchen ? 'Kitchen with dimensions, ' : ''}${distribution.hasLivingRoom ? 'Living Room with dimensions, ' : ''}${distribution.bathrooms} Bathroom(s)
 ${floorIndex === 0 ? `- Show MAIN ENTRANCE DOOR on ${facing} side with door symbol and "ENTRANCE" label` : ''}
-- Show door locations with swing arcs
-- Show window positions on exterior walls
-- Include furniture layout with sketched furniture pieces
+- Show door locations with swing arcs (standard architectural notation)
+- Show window positions on exterior walls with architectural symbols
+- Include furniture layout with simple line-drawn furniture outlines
 ${distribution.hasStairsUp ? '- Show staircase going UP with arrow ↑ and label "TO UPPER FLOOR"' : ''}
 ${distribution.hasStairsDown ? '- Show staircase coming DOWN with arrow ↓ and label "FROM LOWER FLOOR"' : ''}
-- Use warm, inviting sketch aesthetic with accurate proportions
-- Make it beautiful and professional but hand-drawn in style
+- Use professional architectural drawing style with accurate proportions
+- Clean black lines on white background, technical and precise
+- Include room dimensions in feet where possible
 
 MUST NOT INCLUDE:
 - NO exterior building view
 - NO 3D perspective or 3D rendering
-- NO photorealistic rendering or 2D rendering
+- NO photorealistic rendering
+- NO sketchy or hand-drawn artistic style
 - NO facade or front elevation
 - NO outside landscaping
 - NO cars or streets
 
-This is a beautiful hand-drawn architectural sketch showing ONLY the interior room arrangement from above.`;
+This is a professional architectural floor plan drawing showing ONLY the interior room arrangement from above.`;
     };
 
     console.log(`Generating ${floors} separate floor plans with Freepik...`);
@@ -252,9 +254,9 @@ This is a beautiful hand-drawn architectural sketch showing ONLY the interior ro
         },
         body: JSON.stringify({
           prompt: floorPrompt,
-          negative_prompt: "exterior view, building facade, 3D render, 3D rendering, 2D rendering, photorealistic, house front, outside view, street view, cars, landscaping, trees, perspective view, isometric, blurry, low quality, distorted, multiple floors in one image, realistic photo",
+          negative_prompt: "exterior view, building facade, 3D render, 3D rendering, photorealistic, house front, outside view, street view, cars, landscaping, trees, perspective view, isometric, blurry, low quality, distorted, multiple floors in one image, realistic photo, sketch, hand-drawn, artistic, watercolor, colored, shaded",
           styling: {
-            style: "sketch"
+            style: "photo"
           },
           image: {
             size: "square_1_1"
