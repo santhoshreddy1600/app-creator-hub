@@ -185,23 +185,25 @@ const AdminChats = () => {
                     onClick={() => handleOpenChat(chat.id)}
                     className="flex items-center gap-4 p-4 rounded-lg border border-border hover:bg-muted/50 cursor-pointer transition-colors"
                   >
-                    <Avatar className="h-12 w-12 bg-primary">
-                      <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
+                    <Avatar className="h-14 w-14 bg-primary">
+                      <AvatarFallback className="bg-primary text-primary-foreground font-semibold text-lg">
                         {chat.profiles?.full_name?.charAt(0).toUpperCase() || 'A'}
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between mb-1">
-                        <h3 className="font-semibold text-foreground">
-                          {chat.profiles?.full_name || 'Agent'}
-                        </h3>
+                        <div className="flex flex-col gap-0.5">
+                          <h3 className="font-bold text-base text-foreground">
+                            {chat.profiles?.full_name || 'Agent'}
+                          </h3>
+                          <p className="text-sm font-medium text-primary">
+                            📱 {chat.profiles?.phone || 'No phone'}
+                          </p>
+                        </div>
                         <span className="text-xs text-muted-foreground">
                           {chat.last_message_at ? formatTime(chat.last_message_at) : formatTime(chat.created_at)}
                         </span>
                       </div>
-                      <p className="text-sm text-muted-foreground">
-                        {chat.profiles?.phone || 'No phone'}
-                      </p>
                       {chat.last_message && (
                         <p className="text-sm text-muted-foreground truncate mt-1">
                           {chat.last_message}
