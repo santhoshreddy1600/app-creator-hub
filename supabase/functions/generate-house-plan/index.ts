@@ -150,92 +150,101 @@ serve(async (req) => {
       const floorName = floorNames[floorIndex];
       const distribution = getRoomDistribution(bhk, totalFloors, floorIndex);
       
-      // Calculate total bedrooms info for context
-      const totalBedroomsInfo = `Total ${bhk} BHK house with bedrooms distributed as: ${bedroomDistribution.map((b, i) => `${floorNames[i]}: ${b}`).join(', ')}`;
+      // Calculate dimensions for rooms based on area
+      const plotWidth = width || Math.round(Math.sqrt(sqft * 1.2));
+      const plotLength = length || Math.round(sqft / plotWidth);
       
       let roomDetails = `${floorName} Interior Layout (${distribution.bedrooms} bedroom(s) on this floor):\n`;
       
       // Add main entrance only on ground floor
       if (floorIndex === 0) {
-        roomDetails += `- MAIN ENTRANCE / ENTRY DOOR (clearly marked on ${facing} side of house)\n`;
+        roomDetails += `- MAIN ENTRANCE DOOR on ${facing} side\n`;
       }
       
       if (distribution.hasLivingRoom) {
-        roomDetails += `- Living Room (main gathering space)\n`;
+        const livingSize = Math.round(areaPerFloor * 0.25);
+        roomDetails += `- Living Room: ${Math.round(Math.sqrt(livingSize))}' x ${Math.round(Math.sqrt(livingSize))}' (${livingSize} sq ft)\n`;
       }
       if (distribution.hasKitchen) {
-        roomDetails += `- Kitchen with Dining Area (THE ONLY KITCHEN in the entire ${bhk} BHK house - NO kitchen on other floors)\n`;
-      } else {
-        roomDetails += `- *** ABSOLUTELY NO KITCHEN ON THIS FLOOR - Kitchen is ONLY on Ground Floor ***\n`;
+        const kitchenSize = Math.round(areaPerFloor * 0.15);
+        roomDetails += `- Kitchen: ${Math.round(kitchenSize / 10)}' x 10' (${kitchenSize} sq ft)\n`;
+        const diningSize = Math.round(areaPerFloor * 0.1);
+        roomDetails += `- Dining Area: ${Math.round(diningSize / 8)}' x 8' (${diningSize} sq ft)\n`;
       }
       
       if (distribution.bedrooms > 0) {
-        if (floorIndex === 0 && totalFloors > 1 && distribution.bedrooms > 0) {
-          roomDetails += `- ${distribution.bedrooms} Guest Bedroom(s) with attached bathroom\n`;
-        } else if (floorIndex === 1 && totalFloors > 1) {
-          roomDetails += `- Master Bedroom with attached bathroom and walk-in closet\n`;
-          if (distribution.bedrooms > 1) {
-            roomDetails += `- ${distribution.bedrooms - 1} additional Bedroom(s) with bathrooms\n`;
-          }
-        } else if (distribution.bedrooms > 0) {
-          roomDetails += `- ${distribution.bedrooms} Bedroom(s) with attached bathrooms\n`;
+        const bedroomSize = Math.round((areaPerFloor * 0.35) / distribution.bedrooms);
+        for (let b = 0; b < distribution.bedrooms; b++) {
+          const bedroomName = floorIndex === 0 && totalFloors > 1 ? "Guest Bedroom" : 
+                             floorIndex === 1 && b === 0 ? "Master Bedroom" : `Bedroom ${b + 1}`;
+          roomDetails += `- ${bedroomName}: ${Math.round(bedroomSize / 12)}' x 12' (${bedroomSize} sq ft)\n`;
         }
       }
       
-      roomDetails += `- ${distribution.bathrooms} Bathroom(s)\n`;
+      for (let bath = 0; bath < distribution.bathrooms; bath++) {
+        roomDetails += `- Bathroom ${bath + 1}: 8' x 5' (40 sq ft)\n`;
+      }
       
       if (distribution.hasStairsUp) {
-        roomDetails += `- STAIRCASE going UP to next floor (clearly visible with "UP ↑" arrow and connecting to floor above)\n`;
+        roomDetails += `- Staircase UP: 10' x 4' with arrow pointing UP ↑\n`;
       }
       if (distribution.hasStairsDown) {
-        roomDetails += `- STAIRCASE coming DOWN from floor below (clearly visible with "DOWN ↓" arrow and connecting to floor below)\n`;
+        roomDetails += `- Staircase DOWN: 10' x 4' with arrow pointing DOWN ↓\n`;
       }
       
       if (floorIndex > 0) {
-        roomDetails += `- Balcony or Terrace area\n`;
+        roomDetails += `- Balcony: 10' x 6'\n`;
       }
       
-      return `PROFESSIONAL ARCHITECTURAL FLOOR PLAN - TOP DOWN VIEW ONLY - NO EXTERIOR - NO 3D
+      return `PROFESSIONAL ARCHITECTURAL HAND-DRAWN FLOOR PLAN - PENCIL SKETCH STYLE
 
-*** THIS MUST BE A CLEAN PROFESSIONAL ARCHITECTURAL FLOOR PLAN SHOWING INTERIOR ROOM LAYOUT FROM ABOVE ***
-*** DO NOT GENERATE: Exterior views, 3D renders, building facades, house fronts, photorealistic renderings, sketches ***
+Create a professional architect's HAND-DRAWN PENCIL SKETCH floor plan for "${floorName}" of a ${bhk} BHK house.
 
-Create a professional architectural FLOOR PLAN for "${floorName}" showing rooms from TOP-DOWN bird's eye view.
+ARTISTIC STYLE REQUIREMENTS:
+- Professional architect's hand-drawn pencil sketch on white/cream drafting paper
+- Fine pencil line work with varying line weights (thicker for walls, thinner for details)
+- Precise geometric shapes drawn with architectural precision
+- Light pencil hatching and cross-hatching for texture differentiation
+- Clean architectural lettering in pencil for all labels
+- Subtle pencil shading to indicate depth and wall thickness
+- Professional drafting quality with ruler-straight walls
+- Compass-drawn arcs for door swings
+- Technical yet artistic hand-drawn aesthetic
 
-TYPE: Professional architectural floor plan / technical drawing
-VIEW: Top-down / bird's eye view looking straight down at the floor
-STYLE: Clean architectural drawing with precise black lines on white background, technical blueprint style, professional architectural standards
+PLOT DIMENSIONS:
+- Total Plot: ${plotWidth}' × ${plotLength}' (${sqft} sq ft total)
+- This Floor Area: ${areaPerFloor} sq ft
+- Facing: ${facing.toUpperCase()}
 
-${dimensionDetails}
-Floor area: ${areaPerFloor} sq ft.
-
-ROOMS TO SHOW ON THIS FLOOR (interior layout):
+ROOMS WITH EXACT DIMENSIONS (label each room with dimensions):
 ${roomDetails}
 
-ARCHITECTURAL DRAWING REQUIREMENTS:
-- Top-down architectural floor plan ONLY (looking down at floor from ceiling)
-- Show interior walls with precise black lines and wall thickness visible
-- Label each room clearly with typed architectural text: ${distribution.bedrooms > 0 ? `${distribution.bedrooms} Bedroom(s) with dimensions, ` : ''}${distribution.hasKitchen ? 'Kitchen with dimensions, ' : ''}${distribution.hasLivingRoom ? 'Living Room with dimensions, ' : ''}${distribution.bathrooms} Bathroom(s)
-${floorIndex === 0 ? `- Show MAIN ENTRANCE DOOR on ${facing} side with door symbol and "ENTRANCE" label` : ''}
-- Show door locations with swing arcs (standard architectural notation)
-- Show window positions on exterior walls with architectural symbols
-- Include furniture layout with simple line-drawn furniture outlines
-${distribution.hasStairsUp ? '- Show staircase going UP with arrow ↑ and label "TO UPPER FLOOR"' : ''}
-${distribution.hasStairsDown ? '- Show staircase coming DOWN with arrow ↓ and label "FROM LOWER FLOOR"' : ''}
-- Use professional architectural drawing style with accurate proportions
-- Clean black lines on white background, technical and precise
-- Include room dimensions in feet where possible
+MANDATORY DIMENSION ANNOTATIONS:
+- Write dimensions in feet with ' symbol (e.g., 12' x 10')
+- Add dimension lines with arrows at ends
+- Include room names in architectural lettering
+- Mark wall thickness as 9" (shown in scale)
+- Show door widths (3' for bedrooms, 2'6" for bathrooms)
+- Show window widths (4' to 6')
 
-MUST NOT INCLUDE:
-- NO exterior building view
-- NO 3D perspective or 3D rendering
-- NO photorealistic rendering
-- NO sketchy or hand-drawn artistic style
-- NO facade or front elevation
-- NO outside landscaping
-- NO cars or streets
+ARCHITECTURAL ELEMENTS TO INCLUDE:
+- Wall thickness clearly visible (double lines for walls)
+- Door swings shown with quarter-circle arcs
+- Window symbols on exterior walls
+- Furniture outlines in light pencil (beds, sofas, dining table, kitchen counter)
+- North arrow indicator
+- Scale bar (1:100 or similar)
+- Title block with "${floorName}" label
+${floorIndex === 0 ? `- Main entrance clearly marked with "ENTRANCE" on ${facing} side` : ''}
+${distribution.hasStairsUp ? '- Staircase with "UP" arrow and step lines' : ''}
+${distribution.hasStairsDown ? '- Staircase with "DN" arrow and step lines' : ''}
 
-This is a professional architectural floor plan drawing showing ONLY the interior room arrangement from above.`;
+VASTU CONSIDERATIONS:
+- ${facing.toUpperCase()} facing main entrance
+- Kitchen positioned appropriately for Vastu compliance
+- Master bedroom in optimal Vastu location
+
+OUTPUT: A beautiful, professional architect's pencil sketch floor plan that looks hand-drawn by an expert architect with precise dimensions marked on every room.`;
     };
 
     console.log(`Generating ${floors} separate floor plans with Freepik...`);
@@ -254,7 +263,7 @@ This is a professional architectural floor plan drawing showing ONLY the interio
         },
         body: JSON.stringify({
           prompt: floorPrompt,
-          negative_prompt: "exterior view, building facade, 3D render, 3D rendering, photorealistic, house front, outside view, street view, cars, landscaping, trees, perspective view, isometric, blurry, low quality, distorted, multiple floors in one image, realistic photo, sketch, hand-drawn, artistic, watercolor, colored, shaded",
+          negative_prompt: "3D render, 3D rendering, photorealistic, colored, digital art, computer generated, CGI, exterior view, building facade, house front, outside view, street view, cars, landscaping, trees, perspective view, isometric, blurry, low quality, distorted, multiple floors in one image, realistic photo, watercolor, oil painting, cartoon, anime, vibrant colors, neon, gradient backgrounds",
           styling: {
             style: "photo"
           },
