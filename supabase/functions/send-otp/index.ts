@@ -33,7 +33,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     // Generate 6-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    console.log("Generated OTP:", otp);
+    console.log("OTP generated for phone:", phone.slice(-4));
 
     // Get Twilio credentials
     const twilioAccountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
