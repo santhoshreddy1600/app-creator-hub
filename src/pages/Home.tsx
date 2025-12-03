@@ -5,7 +5,7 @@ import { NavigationBar } from "@/components/NavigationBar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 const Home = () => {
@@ -90,15 +90,9 @@ const Home = () => {
       {/* Header */}
       <header className="sticky top-0 bg-background/95 backdrop-blur-sm border-b border-border z-40">
         <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold">Homlyf</h1>
-              <p className="text-sm text-muted-foreground">Find your dream home</p>
-            </div>
-            <Button variant="outline" size="sm" onClick={() => navigate("/architect")} className="gap-2">
-              <Sparkles className="h-4 w-4" />
-              AI Plans
-            </Button>
+          <div>
+            <h1 className="text-2xl font-bold">Homlyf</h1>
+            <p className="text-sm text-muted-foreground">Find your dream home</p>
           </div>
           
           <div className="flex gap-2">
