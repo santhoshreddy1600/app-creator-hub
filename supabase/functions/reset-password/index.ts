@@ -13,12 +13,12 @@ serve(async (req: Request) => {
   }
 
   try {
-    const { phone, newPassword } = await req.json();
+    const { email, newPassword } = await req.json();
 
     // Validate inputs
-    if (!phone || !/^\+91\d{10}$/.test(phone)) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return new Response(
-        JSON.stringify({ error: 'Invalid phone number format' }),
+        JSON.stringify({ error: 'Invalid email address' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -42,24 +42,30 @@ serve(async (req: Request) => {
       }
     );
 
-    // Find user by phone number in profiles table
-    const { data: profile, error: profileError } = await supabaseAdmin
-      .from('profiles')
-      .select('id')
-      .eq('phone', phone)
-      .single();
+    // Find user by email using admin API
+    const { data: users, error: listError } = await supabaseAdmin.auth.admin.listUsers();
 
-    if (profileError || !profile) {
-      console.log('Profile lookup failed:', profileError?.message);
+    if (listError) {
+      console.error('Error listing users:', listError.message);
       return new Response(
-        JSON.stringify({ error: 'No account found with this phone number' }),
+        JSON.stringify({ error: 'Failed to find user' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const user = users.users.find(u => u.email?.toLowerCase() === email.toLowerCase());
+
+    if (!user) {
+      console.log('No user found with email:', email);
+      return new Response(
+        JSON.stringify({ error: 'No account found with this email address' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
     // Update the user's password using admin API
     const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
-      profile.id,
+      user.id,
       { password: newPassword }
     );
 
@@ -71,7 +77,7 @@ serve(async (req: Request) => {
       );
     }
 
-    console.log('Password reset successful for user:', profile.id);
+    console.log('Password reset successful for user:', user.id);
 
     return new Response(
       JSON.stringify({ success: true, message: 'Password reset successfully' }),
