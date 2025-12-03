@@ -25,7 +25,7 @@ const Auth = () => {
   const [resendCountdown, setResendCountdown] = useState(0);
   
   // Reset password state
-  const [resetPhone, setResetPhone] = useState("");
+  const [resetEmail, setResetEmail] = useState("");
   const [showResetForm, setShowResetForm] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -246,22 +246,8 @@ const Auth = () => {
     setResetLoading(true);
 
     try {
-      if (!resetPhone || !/^\d{10}$/.test(resetPhone)) {
-        throw new Error("Please enter a valid 10-digit mobile number");
-      }
-
-      // Check if phone number exists in profiles
-      const fullPhone = `+91${resetPhone}`;
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('phone', fullPhone)
-        .maybeSingle();
-
-      if (profileError) throw profileError;
-      
-      if (!profile) {
-        throw new Error("No account found with this mobile number");
+      if (!resetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail)) {
+        throw new Error("Please enter a valid email address");
       }
 
       setShowResetForm(true);
@@ -289,11 +275,9 @@ const Auth = () => {
         throw new Error("Passwords do not match");
       }
 
-      const fullPhone = `+91${resetPhone}`;
-
       const { data, error } = await supabase.functions.invoke('reset-password', {
         body: { 
-          phone: fullPhone,
+          email: resetEmail,
           newPassword: newPassword 
         }
       });
@@ -307,7 +291,7 @@ const Auth = () => {
       });
 
       // Reset form
-      setResetPhone("");
+      setResetEmail("");
       setShowResetForm(false);
       setNewPassword("");
       setConfirmPassword("");
@@ -517,29 +501,17 @@ const Auth = () => {
                       <KeyRound className="h-5 w-5 text-primary" />
                       <Label className="text-base font-semibold">Reset Password</Label>
                     </div>
-                    <Label htmlFor="resetPhone">Mobile Number</Label>
-                    <div className="flex gap-2">
-                      <div className="flex items-center px-3 border border-input rounded-md bg-muted">
-                        <span className="text-sm font-medium">+91</span>
-                      </div>
-                      <Input
-                        id="resetPhone"
-                        type="tel"
-                        placeholder="9876543210"
-                        value={resetPhone}
-                        onChange={(e) => {
-                          const value = e.target.value.replace(/\D/g, '');
-                          if (value.length <= 10) {
-                            setResetPhone(value);
-                          }
-                        }}
-                        maxLength={10}
-                        required
-                        className="flex-1"
-                      />
-                    </div>
+                    <Label htmlFor="resetEmail">Email Address</Label>
+                    <Input
+                      id="resetEmail"
+                      type="email"
+                      placeholder="your@email.com"
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      required
+                    />
                     <p className="text-xs text-muted-foreground">
-                      Enter the mobile number you used to register
+                      Enter the email you used to register
                     </p>
                   </div>
                   <Button type="submit" className="w-full" disabled={resetLoading}>
@@ -554,7 +526,7 @@ const Auth = () => {
                   </div>
                   
                   <p className="text-sm text-muted-foreground">
-                    Resetting password for +91{resetPhone}
+                    Resetting password for {resetEmail}
                   </p>
                   
                   <div className="space-y-2">
@@ -597,7 +569,7 @@ const Auth = () => {
                       setConfirmPassword("");
                     }}
                   >
-                    Change Number
+                    Change Email
                   </Button>
                 </form>
               )}
