@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export const NavigationBar = () => {
   const navItems = [
     { to: "/", icon: Home, label: "Home" },
-    { to: "/architect", icon: Sparkles, label: "AI Plan" },
+    { to: "/architect", icon: Sparkles, label: "AI Plans" },
     { to: "/add-property", icon: PlusCircle, label: "Sell" },
     { to: "/chats", icon: MessageCircle, label: "Chats" },
     { to: "/profile", icon: User, label: "Profile" },
