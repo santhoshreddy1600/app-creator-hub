@@ -2,7 +2,7 @@ import { NavigationBar } from "@/components/NavigationBar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { ArrowLeft, LogOut, Edit, Trash2, Home, Shield } from "lucide-react";
+import { ArrowLeft, LogOut, Edit, Trash2, Home, Shield, Heart } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -19,16 +19,23 @@ interface Property {
   is_active: boolean;
 }
 
+interface FavoriteProperty extends Property {
+  favorite_id: string;
+}
+
 const Profile = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [properties, setProperties] = useState<Property[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteProperty[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingFavorites, setLoadingFavorites] = useState(true);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     fetchUserProperties();
+    fetchFavorites();
     checkAdminRole();
   }, []);
 
@@ -53,6 +60,73 @@ const Profile = () => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchFavorites = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from("favorites")
+        .select(`
+          id,
+          property_id,
+          properties (
+            id,
+            title,
+            price,
+            location,
+            bhk,
+            sqft,
+            images,
+            is_active
+          )
+        `)
+        .eq("user_id", user.id);
+
+      if (error) throw error;
+      
+      const favoriteProperties = (data || [])
+        .filter(fav => fav.properties)
+        .map(fav => ({
+          ...fav.properties as Property,
+          favorite_id: fav.id
+        }));
+      
+      setFavorites(favoriteProperties);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error loading favorites",
+        description: error.message,
+      });
+    } finally {
+      setLoadingFavorites(false);
+    }
+  };
+
+  const handleRemoveFavorite = async (favoriteId: string) => {
+    try {
+      const { error } = await supabase
+        .from("favorites")
+        .delete()
+        .eq("id", favoriteId);
+
+      if (error) throw error;
+
+      setFavorites(favorites.filter(f => f.favorite_id !== favoriteId));
+      toast({
+        title: "Removed from favorites",
+        description: "Property removed from your favorites.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message,
+      });
     }
   };
 
@@ -184,6 +258,65 @@ const Profile = () => {
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Favorite Properties */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Heart className="h-5 w-5 text-red-500" />
+              Favorite Properties
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loadingFavorites ? (
+              <p className="text-sm text-muted-foreground">Loading...</p>
+            ) : favorites.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground mb-4">No favorite properties yet</p>
+                <Button onClick={() => navigate("/")}>
+                  Browse Properties
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {favorites.map((property) => (
+                  <div
+                    key={property.favorite_id}
+                    className="flex gap-3 p-3 rounded-lg border border-border hover:bg-accent/50 transition-colors cursor-pointer"
+                    onClick={() => navigate(`/property/${property.id}`)}
+                  >
+                    {property.images?.[0] && (
+                      <img
+                        src={property.images[0]}
+                        alt={property.title}
+                        className="w-20 h-20 rounded-md object-cover"
+                      />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold truncate">{property.title}</h3>
+                      <p className="text-sm text-muted-foreground">{property.location}</p>
+                      <p className="text-sm font-medium mt-1">₹{property.price.toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {property.bhk} BHK • {property.sqft} sq ft
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveFavorite(property.favorite_id);
+                      }}
+                    >
+                      <Heart className="h-4 w-4 fill-current" />
+                    </Button>
                   </div>
                 ))}
               </div>
