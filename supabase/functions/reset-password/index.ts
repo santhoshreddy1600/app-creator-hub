@@ -13,12 +13,12 @@ serve(async (req: Request) => {
   }
 
   try {
-    const { email, newPassword } = await req.json();
+    const { phone, newPassword } = await req.json();
 
     // Validate inputs
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!phone || !/^\d{10}$/.test(phone)) {
       return new Response(
-        JSON.stringify({ error: 'Invalid email address' }),
+        JSON.stringify({ error: 'Invalid phone number. Must be 10 digits.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -42,30 +42,72 @@ serve(async (req: Request) => {
       }
     );
 
-    // Find user by email using admin API
-    const { data: users, error: listError } = await supabaseAdmin.auth.admin.listUsers();
+    // SECURITY: Verify that OTP was verified for this phone number recently (within last 10 minutes)
+    const { data: otpRecord, error: otpError } = await supabaseAdmin
+      .from('otp_verifications')
+      .select('verified, expires_at')
+      .eq('phone', phone)
+      .eq('verified', true)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-    if (listError) {
-      console.error('Error listing users:', listError.message);
+    if (otpError) {
+      console.error('Error checking OTP verification:', otpError.message);
+      return new Response(
+        JSON.stringify({ error: 'Failed to verify OTP status' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (!otpRecord) {
+      console.log('No verified OTP found for phone:', phone.slice(-4));
+      return new Response(
+        JSON.stringify({ error: 'Please verify your phone number with OTP first' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Check if the OTP verification is still valid (not expired)
+    const otpExpiry = new Date(otpRecord.expires_at);
+    const now = new Date();
+    // Allow 10 minute window after OTP was verified
+    const tenMinutesAfterExpiry = new Date(otpExpiry.getTime() + 10 * 60 * 1000);
+    
+    if (now > tenMinutesAfterExpiry) {
+      console.log('OTP verification expired for phone:', phone.slice(-4));
+      return new Response(
+        JSON.stringify({ error: 'OTP verification expired. Please verify again.' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Find user by phone number in profiles
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from('profiles')
+      .select('id')
+      .eq('phone', phone)
+      .maybeSingle();
+
+    if (profileError) {
+      console.error('Error finding profile:', profileError.message);
       return new Response(
         JSON.stringify({ error: 'Failed to find user' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    const user = users.users.find(u => u.email?.toLowerCase() === email.toLowerCase());
-
-    if (!user) {
-      console.log('No user found with email:', email);
+    if (!profile) {
+      console.log('No profile found with phone:', phone.slice(-4));
       return new Response(
-        JSON.stringify({ error: 'No account found with this email address' }),
+        JSON.stringify({ error: 'No account found with this phone number' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
     // Update the user's password using admin API
     const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
-      user.id,
+      profile.id,
       { password: newPassword }
     );
 
@@ -77,7 +119,13 @@ serve(async (req: Request) => {
       );
     }
 
-    console.log('Password reset successful for user:', user.id);
+    // Clean up the used OTP verification record
+    await supabaseAdmin
+      .from('otp_verifications')
+      .delete()
+      .eq('phone', phone);
+
+    console.log('Password reset successful for user:', profile.id);
 
     return new Response(
       JSON.stringify({ success: true, message: 'Password reset successfully' }),

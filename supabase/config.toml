@@ -10,7 +10,7 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.notify-admin-utr]
-verify_jwt = false
+verify_jwt = true
 
 [functions.auto-export-user]
 verify_jwt = true
