@@ -26,12 +26,10 @@ const Auth = () => {
   
   // Reset password state
   const [resetPhone, setResetPhone] = useState("");
-  const [resetOtp, setResetOtp] = useState("");
-  const [resetOtpSent, setResetOtpSent] = useState(false);
+  const [showResetForm, setShowResetForm] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
-  const [resetResendCountdown, setResetResendCountdown] = useState(0);
   
   const formatPhoneNumber = (value: string) => {
     // Remove all non-digits
@@ -69,15 +67,6 @@ const Auth = () => {
     }
   }, [resendCountdown]);
 
-  // Reset countdown timer effect
-  useEffect(() => {
-    if (resetResendCountdown > 0) {
-      const timer = setTimeout(() => {
-        setResetResendCountdown(resetResendCountdown - 1);
-      }, 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [resetResendCountdown]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -252,8 +241,8 @@ const Auth = () => {
     }
   };
 
-  const handleSendResetOTP = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const handleProceedToReset = async (e: React.FormEvent) => {
+    e.preventDefault();
     setResetLoading(true);
 
     try {
@@ -261,22 +250,21 @@ const Auth = () => {
         throw new Error("Please enter a valid 10-digit mobile number");
       }
 
+      // Check if phone number exists in profiles
       const fullPhone = `+91${resetPhone}`;
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('phone', fullPhone)
+        .maybeSingle();
 
-      const { data, error } = await supabase.functions.invoke('send-otp', {
-        body: { phone: fullPhone }
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      setResetOtpSent(true);
-      setResetResendCountdown(60);
+      if (profileError) throw profileError;
       
-      toast({
-        title: "OTP Sent!",
-        description: "Check your phone for the password reset code.",
-      });
+      if (!profile) {
+        throw new Error("No account found with this mobile number");
+      }
+
+      setShowResetForm(true);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -288,20 +276,11 @@ const Auth = () => {
     }
   };
 
-  const handleResendResetOTP = async () => {
-    setResetOtp("");
-    await handleSendResetOTP();
-  };
-
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setResetLoading(true);
 
     try {
-      if (!resetOtp || !/^\d{6}$/.test(resetOtp)) {
-        throw new Error("Please enter a valid 6-digit OTP");
-      }
-
       if (newPassword.length < 6) {
         throw new Error("Password must be at least 6 characters long");
       }
@@ -312,50 +291,26 @@ const Auth = () => {
 
       const fullPhone = `+91${resetPhone}`;
 
-      // Verify OTP
-      const { data: verifyData, error: verifyError } = await supabase.functions.invoke('verify-otp', {
+      const { data, error } = await supabase.functions.invoke('reset-password', {
         body: { 
           phone: fullPhone,
-          otp: resetOtp 
+          newPassword: newPassword 
         }
       });
 
-      if (verifyError) throw verifyError;
-      if (verifyData?.error) throw new Error(verifyData.error);
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
 
-      // Update password using the session
-      if (verifyData?.access_token && verifyData?.refresh_token) {
-        const { error: sessionError } = await supabase.auth.setSession({
-          access_token: verifyData.access_token,
-          refresh_token: verifyData.refresh_token,
-        });
+      toast({
+        title: "Password Reset Successful!",
+        description: "Your password has been updated. You can now log in.",
+      });
 
-        if (sessionError) throw sessionError;
-
-        // Update the password
-        const { error: updateError } = await supabase.auth.updateUser({
-          password: newPassword
-        });
-
-        if (updateError) throw updateError;
-
-        toast({
-          title: "Password Reset Successful!",
-          description: "Your password has been updated. You can now log in.",
-        });
-
-        // Reset form and navigate to login
-        setResetPhone("");
-        setResetOtp("");
-        setResetOtpSent(false);
-        setNewPassword("");
-        setConfirmPassword("");
-        
-        // Sign out to ensure they log in with new password
-        await supabase.auth.signOut();
-      } else {
-        throw new Error("Failed to establish session");
-      }
+      // Reset form
+      setResetPhone("");
+      setShowResetForm(false);
+      setNewPassword("");
+      setConfirmPassword("");
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -555,8 +510,8 @@ const Auth = () => {
             </TabsContent>
             
             <TabsContent value="reset" className="space-y-4">
-              {!resetOtpSent ? (
-                <form onSubmit={handleSendResetOTP} className="space-y-4">
+              {!showResetForm ? (
+                <form onSubmit={handleProceedToReset} className="space-y-4">
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 mb-4">
                       <KeyRound className="h-5 w-5 text-primary" />
@@ -588,31 +543,19 @@ const Auth = () => {
                     </p>
                   </div>
                   <Button type="submit" className="w-full" disabled={resetLoading}>
-                    {resetLoading ? "Sending..." : "Send OTP"}
+                    {resetLoading ? "Checking..." : "Continue"}
                   </Button>
                 </form>
               ) : (
                 <form onSubmit={handleResetPassword} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="resetOtp">Enter OTP</Label>
-                    <Input
-                      id="resetOtp"
-                      type="text"
-                      placeholder="Enter 6-digit code"
-                      value={resetOtp}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '');
-                        if (value.length <= 6) {
-                          setResetOtp(value);
-                        }
-                      }}
-                      maxLength={6}
-                      required
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      OTP sent to +91{resetPhone}
-                    </p>
+                  <div className="flex items-center gap-2 mb-4">
+                    <KeyRound className="h-5 w-5 text-primary" />
+                    <Label className="text-base font-semibold">Set New Password</Label>
                   </div>
+                  
+                  <p className="text-sm text-muted-foreground">
+                    Resetting password for +91{resetPhone}
+                  </p>
                   
                   <div className="space-y-2">
                     <Label htmlFor="newPassword">New Password</Label>
@@ -644,33 +587,18 @@ const Auth = () => {
                     {resetLoading ? "Resetting..." : "Reset Password"}
                   </Button>
                   
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="flex-1"
-                      onClick={handleResendResetOTP}
-                      disabled={resetLoading || resetResendCountdown > 0}
-                    >
-                      {resetResendCountdown > 0 
-                        ? `Resend in ${resetResendCountdown}s` 
-                        : "Resend OTP"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => {
-                        setResetOtpSent(false);
-                        setResetOtp("");
-                        setNewPassword("");
-                        setConfirmPassword("");
-                        setResetResendCountdown(0);
-                      }}
-                    >
-                      Change Number
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => {
+                      setShowResetForm(false);
+                      setNewPassword("");
+                      setConfirmPassword("");
+                    }}
+                  >
+                    Change Number
+                  </Button>
                 </form>
               )}
             </TabsContent>
