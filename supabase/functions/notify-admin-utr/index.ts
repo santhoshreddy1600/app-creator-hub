@@ -27,14 +27,56 @@ serve(async (req) => {
   }
 
   try {
-    const { planId, userName, userPhone, bhk, sqft, floors, facing, utrNumber, amount }: NotificationRequest = await req.json();
-    
-    console.log("Notification request received for plan:", planId);
-
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
+
+    // SECURITY: Verify JWT and get authenticated user
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: "Missing authorization header" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const token = authHeader.replace("Bearer ", "");
+    const { data: { user }, error: authError } = await supabaseClient.auth.getUser(token);
+    
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: "Invalid or expired token" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const { planId, userName, userPhone, bhk, sqft, floors, facing, utrNumber, amount }: NotificationRequest = await req.json();
+    
+    console.log("Notification request received for plan:", planId, "by user:", user.id);
+
+    // SECURITY: Verify that the plan belongs to the authenticated user
+    const { data: plan, error: planError } = await supabaseClient
+      .from("architect_plans")
+      .select("user_id")
+      .eq("id", planId)
+      .single();
+
+    if (planError || !plan) {
+      console.log("Plan not found:", planId);
+      return new Response(
+        JSON.stringify({ error: "Plan not found" }),
+        { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    if (plan.user_id !== user.id) {
+      console.log("User", user.id, "attempted to submit UTR for plan owned by", plan.user_id);
+      return new Response(
+        JSON.stringify({ error: "You can only submit UTR for your own plans" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     // Fetch all admin users
     const { data: adminRoles, error: adminError } = await supabaseClient

@@ -102,13 +102,6 @@ const Admin = () => {
         return;
       }
 
-      // Try to bootstrap admin role for current user
-      const { error: bootstrapError } = await supabase.rpc("bootstrap_admin_role");
-      
-      if (bootstrapError) {
-        console.log("Bootstrap admin role result:", bootstrapError);
-      }
-
       // Check if user has admin role
       const { data: roles, error } = await supabase
         .from("user_roles")
