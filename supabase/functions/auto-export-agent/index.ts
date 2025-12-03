@@ -16,6 +16,43 @@ serve(async (req) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
+    // Verify admin role from JWT
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: "Missing authorization header" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const token = authHeader.replace("Bearer ", "");
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+    
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: "Invalid or expired token" }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Check if user has admin role
+    const { data: adminRole, error: roleError } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .eq("role", "admin")
+      .single();
+
+    if (roleError || !adminRole) {
+      console.log("Unauthorized export attempt by user:", user.id);
+      return new Response(
+        JSON.stringify({ error: "Admin access required" }),
+        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    console.log("Admin user authorized for export:", user.id);
+
     // Get all agent role users
     const { data: agentRoles, error: rolesError } = await supabase
       .from("user_roles")
@@ -41,7 +78,7 @@ serve(async (req) => {
 
     if (agentsError) throw agentsError;
 
-    // Format data for CSV (simpler approach that works in Deno)
+    // Format data for CSV
     const headers = ["S.No", "Name", "Phone", "Joined Date", "Joined Time"];
     const rows = (agents || []).map((agent, index) => [
       index + 1,
@@ -71,6 +108,8 @@ serve(async (req) => {
       });
 
     if (uploadError) throw uploadError;
+
+    console.log("Agents export completed successfully by admin:", user.id);
 
     return new Response(
       JSON.stringify({ 
