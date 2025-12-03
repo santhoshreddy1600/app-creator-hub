@@ -51,10 +51,10 @@ serve(async (req) => {
       );
     }
     
-    const apiKey = Deno.env.get("FREEPIK_API_KEY");
+    const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "Freepik API key not configured", success: false }),
+        JSON.stringify({ error: "Lovable API key not configured", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -63,11 +63,6 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
-    
-    // Build dimension details
-    const dimensionDetails = width && length 
-      ? `Plot dimensions: ${width} feet × ${length} feet (${sqft} sq ft total).` 
-      : `Total area: ${sqft} square feet.`;
     
     // Calculate area per floor
     const areaPerFloor = Math.round(sqft / floors);
@@ -84,7 +79,6 @@ serve(async (req) => {
         return distribution;
       }
       
-      // For multi-floor: Ground floor gets 0-1 bedroom (guest), rest distributed on upper floors
       const groundFloorBedrooms = totalBhk >= 4 ? 1 : 0;
       distribution.push(groundFloorBedrooms);
       
@@ -94,7 +88,6 @@ serve(async (req) => {
       const extraBedrooms = remainingBedrooms % upperFloors;
       
       for (let i = 0; i < upperFloors; i++) {
-        // Distribute extra bedrooms to lower upper floors first
         const bedroomsForFloor = basePerFloor + (i < extraBedrooms ? 1 : 0);
         distribution.push(Math.max(1, bedroomsForFloor));
       }
@@ -105,7 +98,6 @@ serve(async (req) => {
     const bedroomDistribution = calculateBedroomDistribution(bhk, floors);
     console.log(`BHK Distribution across ${floors} floors:`, bedroomDistribution);
 
-    // Define room distribution based on BHK and floors (duplex style)
     const getRoomDistribution = (totalBhk: number, totalFloors: number, floorIndex: number) => {
       const bedroomsForThisFloor = bedroomDistribution[floorIndex];
       
@@ -121,7 +113,6 @@ serve(async (req) => {
         };
       }
       
-      // Ground floor: Kitchen, Living, Dining + optional guest bedroom
       if (floorIndex === 0) {
         return {
           bedrooms: bedroomsForThisFloor,
@@ -134,11 +125,10 @@ serve(async (req) => {
         };
       }
       
-      // Upper floors: Only bedrooms and bathrooms (NO KITCHEN)
       return {
         bedrooms: bedroomsForThisFloor,
         hasKitchen: false,
-        hasLivingRoom: floorIndex === 1, // First floor may have a family room
+        hasLivingRoom: floorIndex === 1,
         hasDiningArea: false,
         hasStairsUp: floorIndex < totalFloors - 1,
         hasStairsDown: true,
@@ -150,170 +140,171 @@ serve(async (req) => {
       const floorName = floorNames[floorIndex];
       const distribution = getRoomDistribution(bhk, totalFloors, floorIndex);
       
-      // Calculate dimensions for rooms based on area
       const plotWidth = width || Math.round(Math.sqrt(sqft * 1.2));
       const plotLength = length || Math.round(sqft / plotWidth);
       
-      let roomDetails = `${floorName} Interior Layout (${distribution.bedrooms} bedroom(s) on this floor):\n`;
+      // Calculate realistic room dimensions
+      const livingW = Math.round(plotWidth * 0.35);
+      const livingL = Math.round(plotLength * 0.35);
+      const kitchenW = Math.round(plotWidth * 0.25);
+      const kitchenL = Math.round(plotLength * 0.25);
+      const diningW = Math.round(plotWidth * 0.25);
+      const diningL = Math.round(plotLength * 0.3);
+      const masterW = Math.round(plotWidth * 0.35);
+      const masterL = Math.round(plotLength * 0.35);
+      const bedroomW = Math.round(plotWidth * 0.25);
+      const bedroomL = Math.round(plotLength * 0.28);
+      const bathW = 10;
+      const bathL = 5;
+      const balconyW = 14;
+      const balconyL = 8;
       
-      // Add main entrance only on ground floor
-      if (floorIndex === 0) {
-        roomDetails += `- MAIN ENTRANCE DOOR on ${facing} side\n`;
-      }
+      let roomsList = "";
+      let bedroomCount = 0;
       
       if (distribution.hasLivingRoom) {
-        const livingSize = Math.round(areaPerFloor * 0.25);
-        roomDetails += `- Living Room: ${Math.round(Math.sqrt(livingSize))}' x ${Math.round(Math.sqrt(livingSize))}' (${livingSize} sq ft)\n`;
-      }
-      if (distribution.hasKitchen) {
-        const kitchenSize = Math.round(areaPerFloor * 0.15);
-        roomDetails += `- Kitchen: ${Math.round(kitchenSize / 10)}' x 10' (${kitchenSize} sq ft)\n`;
-        const diningSize = Math.round(areaPerFloor * 0.1);
-        roomDetails += `- Dining Area: ${Math.round(diningSize / 8)}' x 8' (${diningSize} sq ft)\n`;
+        roomsList += `LIVING BEDROOM ${++bedroomCount} (${livingW}x${livingL}), `;
       }
       
-      if (distribution.bedrooms > 0) {
-        const bedroomSize = Math.round((areaPerFloor * 0.35) / distribution.bedrooms);
-        for (let b = 0; b < distribution.bedrooms; b++) {
-          const bedroomName = floorIndex === 0 && totalFloors > 1 ? "Guest Bedroom" : 
-                             floorIndex === 1 && b === 0 ? "Master Bedroom" : `Bedroom ${b + 1}`;
-          roomDetails += `- ${bedroomName}: ${Math.round(bedroomSize / 12)}' x 12' (${bedroomSize} sq ft)\n`;
+      if (distribution.hasKitchen) {
+        roomsList += `KITCHEN (${kitchenW}x${kitchenL}), DINING (${diningW}x${diningL}), `;
+      }
+      
+      for (let b = 0; b < distribution.bedrooms; b++) {
+        if (b === 0 && (floorIndex > 0 || totalFloors === 1)) {
+          roomsList += `MASTER BEDROOM ${++bedroomCount} (${masterW}x${masterL}), `;
+        } else {
+          roomsList += `BEDROOM ${++bedroomCount} (${bedroomW}x${bedroomL}), `;
         }
       }
       
       for (let bath = 0; bath < distribution.bathrooms; bath++) {
-        roomDetails += `- Bathroom ${bath + 1}: 8' x 5' (40 sq ft)\n`;
+        roomsList += `BATHROOM (${bathW}x${bathL}), `;
       }
       
-      if (distribution.hasStairsUp) {
-        roomDetails += `- Staircase UP: 10' x 4' with arrow pointing UP ↑\n`;
+      // Add balconies
+      const balconyCount = Math.min(4, distribution.bedrooms + 1);
+      for (let bal = 0; bal < balconyCount; bal++) {
+        roomsList += `BALCONI${bal > 0 ? 'E' : 'ES'} (${balconyW}x${balconyL}), `;
       }
-      if (distribution.hasStairsDown) {
-        roomDetails += `- Staircase DOWN: 10' x 4' with arrow pointing DOWN ↓\n`;
-      }
-      
-      if (floorIndex > 0) {
-        roomDetails += `- Balcony: 10' x 6'\n`;
-      }
-      
-      return `PROFESSIONAL ARCHITECTURAL HAND-DRAWN FLOOR PLAN - PENCIL SKETCH STYLE
 
-Create a professional architect's HAND-DRAWN PENCIL SKETCH floor plan for "${floorName}" of a ${bhk} BHK house.
+      return `Generate a professional 2D architectural floor plan image exactly like an architect's technical drawing.
 
-ARTISTIC STYLE REQUIREMENTS:
-- Professional architect's hand-drawn pencil sketch on white/cream drafting paper
-- Fine pencil line work with varying line weights (thicker for walls, thinner for details)
-- Precise geometric shapes drawn with architectural precision
-- Light pencil hatching and cross-hatching for texture differentiation
-- Clean architectural lettering in pencil for all labels
-- Subtle pencil shading to indicate depth and wall thickness
-- Professional drafting quality with ruler-straight walls
-- Compass-drawn arcs for door swings
-- Technical yet artistic hand-drawn aesthetic
+STYLE: Clean black and white architectural floor plan with thick black walls, clear room labels with dimensions in parentheses, furniture layouts, and a compass rose.
 
-PLOT DIMENSIONS:
-- Total Plot: ${plotWidth}' × ${plotLength}' (${sqft} sq ft total)
-- This Floor Area: ${areaPerFloor} sq ft
-- Facing: ${facing.toUpperCase()}
+SPECIFICATIONS:
+- ${bhk} BHK ${floorName === 'Ground Floor' ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN
+- TOTAL AREA: ${sqft} SQ FT
+- SCALE: 1/8" = 1'-0
+- ${facing.toUpperCase()} FACING
 
-ROOMS WITH EXACT DIMENSIONS (label each room with dimensions):
-${roomDetails}
+ROOMS TO INCLUDE (each with dimension label like "ROOM NAME (WIDTHxLENGTH)"):
+${roomsList}
 
-MANDATORY DIMENSION ANNOTATIONS:
-- Write dimensions in feet with ' symbol (e.g., 12' x 10')
-- Add dimension lines with arrows at ends
-- Include room names in architectural lettering
-- Mark wall thickness as 9" (shown in scale)
-- Show door widths (3' for bedrooms, 2'6" for bathrooms)
-- Show window widths (4' to 6')
+REQUIRED ELEMENTS:
+1. Black thick walls forming room boundaries
+2. Each room labeled with name and dimensions in format "ROOM NAME (WxL)" inside the room
+3. Door openings with swing arcs
+4. Window symbols on exterior walls
+5. Furniture: beds in bedrooms, sofa/chairs in living, dining table, kitchen counter/stove
+6. Compass rose in bottom right showing N, S, E, W directions
+7. Title block at bottom: "${floorName.toUpperCase()} PLAN" with "TOTAL AREA: ${sqft} SQ FT" and "SCALE: 1/8" = 1'-0"
+8. Dashed line border around the entire plan
+9. Small circles with + symbols at exterior corners
+${distribution.hasStairsUp ? '10. Staircase going UP marked clearly' : ''}
+${distribution.hasStairsDown ? '10. Staircase going DOWN marked clearly' : ''}
+${floorIndex === 0 ? `11. Main entrance on ${facing.toUpperCase()} side` : ''}
 
-ARCHITECTURAL ELEMENTS TO INCLUDE:
-- Wall thickness clearly visible (double lines for walls)
-- Door swings shown with quarter-circle arcs
-- Window symbols on exterior walls
-- Furniture outlines in light pencil (beds, sofas, dining table, kitchen counter)
-- North arrow indicator
-- Scale bar (1:100 or similar)
-- Title block with "${floorName}" label
-${floorIndex === 0 ? `- Main entrance clearly marked with "ENTRANCE" on ${facing} side` : ''}
-${distribution.hasStairsUp ? '- Staircase with "UP" arrow and step lines' : ''}
-${distribution.hasStairsDown ? '- Staircase with "DN" arrow and step lines' : ''}
-
-VASTU CONSIDERATIONS:
-- ${facing.toUpperCase()} facing main entrance
-- Kitchen positioned appropriately for Vastu compliance
-- Master bedroom in optimal Vastu location
-
-OUTPUT: A beautiful, professional architect's pencil sketch floor plan that looks hand-drawn by an expert architect with precise dimensions marked on every room.`;
+OUTPUT: A clean, professional black and white architectural floor plan that looks exactly like a hand-drafted technical drawing from an architect's office.`;
     };
 
-    console.log(`Generating ${floors} separate floor plans with Freepik...`);
+    console.log(`Generating ${floors} floor plans with Lovable AI (Gemini)...`);
 
     const floorPlanImages: string[] = [];
     
     for (let i = 0; i < floors; i++) {
       const floorPrompt = generateFloorPrompt(i, floors);
       console.log(`Generating ${floorNames[i]} plan...`);
+      console.log(`Prompt: ${floorPrompt.substring(0, 200)}...`);
 
-      const response = await fetch("https://api.freepik.com/v1/ai/text-to-image", {
+      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: {
-          "x-freepik-api-key": apiKey,
+          "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          prompt: floorPrompt,
-          negative_prompt: "3D render, 3D rendering, photorealistic, colored, digital art, computer generated, CGI, exterior view, building facade, house front, outside view, street view, cars, landscaping, trees, perspective view, isometric, blurry, low quality, distorted, multiple floors in one image, realistic photo, watercolor, oil painting, cartoon, anime, vibrant colors, neon, gradient backgrounds",
-          styling: {
-            style: "photo"
-          },
-          image: {
-            size: "square_1_1"
-          }
+          model: "google/gemini-2.5-flash-image-preview",
+          messages: [
+            {
+              role: "user",
+              content: floorPrompt
+            }
+          ],
+          modalities: ["image", "text"]
         })
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
-        console.error(`Freepik error for ${floorNames[i]}:`, data);
+        const errorText = await response.text();
+        console.error(`Lovable AI error for ${floorNames[i]}:`, response.status, errorText);
         
         if (response.status === 429) {
           return new Response(
             JSON.stringify({ 
-              error: "Freepik AI service at capacity. Try again in a few minutes.", 
+              error: "AI service rate limited. Please try again in a few minutes.", 
               success: false 
             }),
             { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
         
+        if (response.status === 402) {
+          return new Response(
+            JSON.stringify({ 
+              error: "AI credits exhausted. Please contact support.", 
+              success: false 
+            }),
+            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        
         return new Response(
           JSON.stringify({ 
-            error: data.message || `Failed to generate ${floorNames[i]} plan with Freepik.`, 
+            error: `Failed to generate ${floorNames[i]} plan. Please try again.`, 
             success: false 
           }),
           { status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      if (!data.data?.[0]?.base64) {
-        console.error(`No image from Freepik for ${floorNames[i]}:`, data);
+      const data = await response.json();
+      console.log(`Lovable AI response for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
+
+      // Extract image from the response
+      const imageData = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+      
+      if (!imageData) {
+        console.error(`No image in response for ${floorNames[i]}:`, data);
         return new Response(
           JSON.stringify({ 
-            error: `Invalid response from Freepik for ${floorNames[i]}`, 
+            error: `Failed to get image for ${floorNames[i]}. The AI did not return an image.`, 
             success: false 
           }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      const imageUrl = `data:image/png;base64,${data.data[0].base64}`;
-      floorPlanImages.push(imageUrl);
+      floorPlanImages.push(imageData);
       console.log(`${floorNames[i]} generated successfully`);
+      
+      // Add a small delay between requests to avoid rate limiting
+      if (i < floors - 1) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
     }
 
-    console.log(`All ${floors} floor plans generated successfully with Freepik`);
+    console.log(`All ${floors} floor plans generated successfully`);
 
     const { error: updateError } = await supabaseClient
       .from("architect_plans")
