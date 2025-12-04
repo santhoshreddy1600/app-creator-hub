@@ -253,7 +253,7 @@ const AgentChat = () => {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => navigate(isAdmin ? "/admin" : "/agent-chat")}
+          onClick={() => navigate(isAdmin ? "/admin-chats" : "/agent-home")}
           className="text-white hover:bg-white/10"
         >
           <ArrowLeft className="h-5 w-5" />
