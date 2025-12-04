@@ -6,8 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Check, X, UserPlus, MessageCircle, Users, Megaphone, Trash2, Download } from "lucide-react";
+import { ArrowLeft, Check, X, UserPlus, MessageCircle, Users, Trash2, Download, Briefcase } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,15 +41,6 @@ type AgentProfile = {
   created_at: string;
 };
 
-type SitePost = {
-  id: string;
-  title: string;
-  location: string;
-  price: string;
-  description: string;
-  created_at: string;
-};
-
 const Admin = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -80,14 +70,6 @@ const Admin = () => {
   const [allProperties, setAllProperties] = useState<any[]>([]);
   const [loadingProperties, setLoadingProperties] = useState(false);
   
-  // Site posts state
-  const [postTitle, setPostTitle] = useState("");
-  const [postLocation, setPostLocation] = useState("");
-  const [postPrice, setPostPrice] = useState("");
-  const [postDescription, setPostDescription] = useState("");
-  const [creatingPost, setCreatingPost] = useState(false);
-  const [sitePosts, setSitePosts] = useState<SitePost[]>([]);
-  const [loadingPosts, setLoadingPosts] = useState(false);
 
   useEffect(() => {
     const checkAdminAccess = async () => {
@@ -133,7 +115,6 @@ const Admin = () => {
       fetchAgents();
       fetchAllUsers();
       fetchAllProperties();
-      fetchSitePosts();
     };
 
     checkAdminAccess();
@@ -370,26 +351,6 @@ const Admin = () => {
     }
   };
 
-  const fetchSitePosts = async () => {
-    setLoadingPosts(true);
-    try {
-      const { data, error } = await supabase
-        .from("site_posts")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      setSitePosts(data || []);
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error fetching posts",
-        description: error.message,
-      });
-    } finally {
-      setLoadingPosts(false);
-    }
-  };
 
   const handleApprove = async (planId: string) => {
     try {
@@ -601,67 +562,6 @@ const Admin = () => {
     }
   };
 
-  const handleCreatePost = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setCreatingPost(true);
-
-    try {
-      const { error } = await supabase.from("site_posts").insert({
-        title: postTitle,
-        location: postLocation,
-        price: postPrice,
-        description: postDescription,
-      });
-
-      if (error) throw error;
-
-      toast({
-        title: "Post created!",
-        description: "Site details posted successfully for agents.",
-      });
-
-      // Reset form
-      setPostTitle("");
-      setPostLocation("");
-      setPostPrice("");
-      setPostDescription("");
-
-      // Refresh posts list
-      fetchSitePosts();
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error creating post",
-        description: error.message,
-      });
-    } finally {
-      setCreatingPost(false);
-    }
-  };
-
-  const handleDeletePost = async (postId: string) => {
-    try {
-      const { error } = await supabase
-        .from("site_posts")
-        .delete()
-        .eq("id", postId);
-
-      if (error) throw error;
-
-      toast({
-        title: "Post deleted",
-        description: "Site post has been removed.",
-      });
-
-      fetchSitePosts();
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error deleting post",
-        description: error.message,
-      });
-    }
-  };
 
   if (!isAdmin) {
     return null;
@@ -675,15 +575,15 @@ const Admin = () => {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <h1 className="text-xl font-bold">Admin Panel</h1>
-          <div className="ml-auto">
+          <div className="ml-auto flex gap-2">
             <Button 
               variant="outline" 
               size="sm" 
-              onClick={() => navigate("/agent-chat")}
+              onClick={() => navigate("/admin-agent-manager")}
               className="gap-2"
             >
-              <MessageCircle className="h-4 w-4" />
-              Agent Chats
+              <Briefcase className="h-4 w-4" />
+              Agent Manager
             </Button>
           </div>
         </div>
@@ -691,13 +591,7 @@ const Admin = () => {
 
       <main className="max-w-7xl mx-auto px-4 py-6 space-y-6">
         {/* Summary Statistics */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardDescription>Site Posts</CardDescription>
-              <CardTitle className="text-3xl text-purple-600">{sitePosts.length}</CardTitle>
-            </CardHeader>
-          </Card>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
             <CardHeader className="pb-3">
               <CardDescription>Total Agents</CardDescription>
@@ -718,104 +612,6 @@ const Admin = () => {
           </Card>
         </div>
 
-        {/* Site Posts Management */}
-        {/* Post Site Details for Agents */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Megaphone className="h-5 w-5" />
-              <CardTitle>Post Site Details for Agents</CardTitle>
-            </div>
-            <CardDescription>
-              Share new property deals and site information with all agents
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCreatePost} className="space-y-4 max-w-2xl">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="postTitle">Site Title</Label>
-                  <Input
-                    id="postTitle"
-                    placeholder="e.g., Premium Residential Plot"
-                    value={postTitle}
-                    onChange={(e) => setPostTitle(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="postLocation">Location</Label>
-                  <Input
-                    id="postLocation"
-                    placeholder="e.g., Miyapur, Hyderabad"
-                    value={postLocation}
-                    onChange={(e) => setPostLocation(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="postPrice">Price</Label>
-                <Input
-                  id="postPrice"
-                  placeholder="e.g., 45 Lakhs"
-                  value={postPrice}
-                  onChange={(e) => setPostPrice(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="postDescription">Description</Label>
-                <Textarea
-                  id="postDescription"
-                  placeholder="Enter site details, features, and any other information..."
-                  value={postDescription}
-                  onChange={(e) => setPostDescription(e.target.value)}
-                  required
-                  rows={4}
-                />
-              </div>
-              <Button type="submit" disabled={creatingPost}>
-                {creatingPost ? "Posting..." : "Post Site Details"}
-              </Button>
-            </form>
-
-            {/* Posted Sites List */}
-            <div className="mt-8 space-y-3">
-              <h3 className="font-semibold text-sm text-muted-foreground">Recent Posts</h3>
-              {loadingPosts ? (
-                <p className="text-center text-muted-foreground py-4">Loading posts...</p>
-              ) : sitePosts.length === 0 ? (
-                <p className="text-center text-muted-foreground py-4">No posts yet</p>
-              ) : (
-                sitePosts.slice(0, 5).map((post) => (
-                  <Card key={post.id} className="bg-muted/50">
-                    <CardContent className="p-4">
-                      <div className="flex justify-between items-start">
-                        <div className="flex-1">
-                          <h4 className="font-semibold">{post.title}</h4>
-                          <p className="text-sm text-muted-foreground">{post.location} • {post.price}</p>
-                          <p className="text-sm mt-2">{post.description}</p>
-                          <p className="text-xs text-muted-foreground mt-2">
-                            Posted {new Date(post.created_at).toLocaleString()}
-                          </p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDeletePost(post.id)}
-                          className="text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))
-              )}
-            </div>
-          </CardContent>
-        </Card>
 
         {/* All Users Management */}
         <Card>
