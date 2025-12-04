@@ -3,9 +3,19 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ArrowLeft, MessageCircle, Users } from "lucide-react";
+import { ArrowLeft, MessageCircle, Users, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type AgentChat = {
   id: string;
@@ -25,6 +35,9 @@ const AdminChats = () => {
   const [agentChats, setAgentChats] = useState<AgentChat[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [agentToDelete, setAgentToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const checkAdminAndFetchChats = async () => {
@@ -104,6 +117,45 @@ const AdminChats = () => {
 
   const handleOpenChat = (chatId: string) => {
     navigate(`/agent-chat?chatId=${chatId}`);
+  };
+
+  const handleDeleteClick = (e: React.MouseEvent, agentId: string, agentName: string) => {
+    e.stopPropagation();
+    setAgentToDelete({ id: agentId, name: agentName });
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!agentToDelete) return;
+    
+    setDeleting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Not authenticated");
+
+      const response = await supabase.functions.invoke("delete-agent", {
+        body: { agentId: agentToDelete.id },
+      });
+
+      if (response.error) throw response.error;
+
+      toast({
+        title: "Agent deleted",
+        description: `${agentToDelete.name} has been removed successfully.`,
+      });
+
+      setAgentChats((prev) => prev.filter((chat) => chat.agent_id !== agentToDelete.id));
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Failed to delete agent",
+        description: error.message,
+      });
+    } finally {
+      setDeleting(false);
+      setDeleteDialogOpen(false);
+      setAgentToDelete(null);
+    }
   };
 
   const formatTime = (dateString: string) => {
@@ -210,7 +262,17 @@ const AdminChats = () => {
                         </p>
                       )}
                     </div>
-                    <MessageCircle className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={(e) => handleDeleteClick(e, chat.agent_id, chat.profiles?.full_name || 'Agent')}
+                      >
+                        <Trash2 className="h-5 w-5" />
+                      </Button>
+                      <MessageCircle className="h-5 w-5 text-muted-foreground" />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -218,6 +280,27 @@ const AdminChats = () => {
           </CardContent>
         </Card>
       </main>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Agent</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete {agentToDelete?.name}? This will permanently remove their account, all chat history, and cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
