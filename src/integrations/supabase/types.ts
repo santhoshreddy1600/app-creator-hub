@@ -489,6 +489,7 @@ export type Database = {
           deadline: string | null
           description: string
           id: string
+          images: string[] | null
           location: string
           price: string
           title: string
@@ -499,6 +500,7 @@ export type Database = {
           deadline?: string | null
           description: string
           id?: string
+          images?: string[] | null
           location: string
           price: string
           title: string
@@ -509,6 +511,7 @@ export type Database = {
           deadline?: string | null
           description?: string
           id?: string
+          images?: string[] | null
           location?: string
           price?: string
           title?: string
