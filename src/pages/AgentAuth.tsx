@@ -29,7 +29,7 @@ const AgentAuth = () => {
           .maybeSingle();
 
         if (adminRole) {
-          navigate("/admin-chats");
+          navigate("/agent-home");
           return;
         }
 
@@ -92,11 +92,11 @@ const AgentAuth = () => {
         if (adminRole) {
           toast({
             title: "Welcome Admin!",
-            description: "Redirecting to admin chats...",
+            description: "Redirecting to agent portal...",
           });
           
           setTimeout(() => {
-            navigate("/admin-chats");
+            navigate("/agent-home");
           }, 500);
           return;
         }
