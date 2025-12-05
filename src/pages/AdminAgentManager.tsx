@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Plus, Trash2, MapPin } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, MapPin, ImagePlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -16,6 +16,7 @@ type SitePost = {
   price: string;
   description: string;
   deadline: string | null;
+  images: string[] | null;
   created_at: string;
 };
 
@@ -24,6 +25,7 @@ const AdminAgentManager = () => {
   const { toast } = useToast();
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Site posts state
   const [sitePosts, setSitePosts] = useState<SitePost[]>([]);
@@ -33,6 +35,8 @@ const AdminAgentManager = () => {
   const [postPrice, setPostPrice] = useState("");
   const [postDescription, setPostDescription] = useState("");
   const [postDeadline, setPostDeadline] = useState("");
+  const [postImages, setPostImages] = useState<File[]>([]);
+  const [imagePreview, setImagePreview] = useState<string[]>([]);
   const [creatingPost, setCreatingPost] = useState(false);
 
   useEffect(() => {
@@ -94,6 +98,57 @@ const AdminAgentManager = () => {
     }
   };
 
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length + postImages.length > 5) {
+      toast({
+        variant: "destructive",
+        title: "Too many images",
+        description: "Maximum 5 images allowed per post.",
+      });
+      return;
+    }
+
+    setPostImages(prev => [...prev, ...files]);
+    
+    // Create previews
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(prev => [...prev, reader.result as string]);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const removeImage = (index: number) => {
+    setPostImages(prev => prev.filter((_, i) => i !== index));
+    setImagePreview(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const uploadImages = async (): Promise<string[]> => {
+    const uploadedUrls: string[] = [];
+    
+    for (const file of postImages) {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+      
+      const { error: uploadError, data } = await supabase.storage
+        .from('site-post-images')
+        .upload(fileName, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('site-post-images')
+        .getPublicUrl(fileName);
+
+      uploadedUrls.push(publicUrl);
+    }
+    
+    return uploadedUrls;
+  };
+
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!postTitle || !postLocation || !postPrice || !postDescription) {
@@ -107,12 +162,19 @@ const AdminAgentManager = () => {
 
     setCreatingPost(true);
     try {
+      // Upload images first
+      let imageUrls: string[] = [];
+      if (postImages.length > 0) {
+        imageUrls = await uploadImages();
+      }
+
       const { error } = await supabase.from("site_posts").insert({
         title: postTitle,
         location: postLocation,
         price: postPrice,
         description: postDescription,
         deadline: postDeadline || null,
+        images: imageUrls.length > 0 ? imageUrls : null,
       });
 
       if (error) throw error;
@@ -127,6 +189,8 @@ const AdminAgentManager = () => {
       setPostPrice("");
       setPostDescription("");
       setPostDeadline("");
+      setPostImages([]);
+      setImagePreview([]);
       fetchSitePosts();
     } catch (error: any) {
       toast({
@@ -255,6 +319,47 @@ const AdminAgentManager = () => {
                   onChange={(e) => setPostDeadline(e.target.value)}
                 />
               </div>
+              
+              {/* Image Upload */}
+              <div className="space-y-2">
+                <Label>Images (Optional, max 5)</Label>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleImageSelect}
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                />
+                <div className="flex flex-wrap gap-3">
+                  {imagePreview.map((preview, index) => (
+                    <div key={index} className="relative group">
+                      <img
+                        src={preview}
+                        alt={`Preview ${index + 1}`}
+                        className="h-20 w-20 object-cover rounded-lg border"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(index)}
+                        className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                  {postImages.length < 5 && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="h-20 w-20 border-2 border-dashed border-muted-foreground/30 rounded-lg flex items-center justify-center hover:border-primary transition-colors"
+                    >
+                      <ImagePlus className="h-6 w-6 text-muted-foreground" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <Button type="submit" disabled={creatingPost}>
                 {creatingPost ? "Creating..." : "Create Site Post"}
               </Button>
@@ -283,8 +388,16 @@ const AdminAgentManager = () => {
                 {sitePosts.map((post) => (
                   <div
                     key={post.id}
-                    className="flex items-start justify-between p-4 border rounded-lg"
+                    className="flex items-start gap-4 p-4 border rounded-lg"
                   >
+                    {/* Thumbnail */}
+                    {post.images && post.images.length > 0 && (
+                      <img
+                        src={post.images[0]}
+                        alt={post.title}
+                        className="h-20 w-20 object-cover rounded-lg flex-shrink-0"
+                      />
+                    )}
                     <div className="flex-1 min-w-0">
                       <h4 className="font-semibold">{post.title}</h4>
                       <p className="text-sm text-muted-foreground flex items-center gap-1">
@@ -300,6 +413,11 @@ const AdminAgentManager = () => {
                       <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
                         {post.description}
                       </p>
+                      {post.images && post.images.length > 1 && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          +{post.images.length - 1} more image{post.images.length > 2 ? 's' : ''}
+                        </p>
+                      )}
                     </div>
                     <Button
                       variant="ghost"

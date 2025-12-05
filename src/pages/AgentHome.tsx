@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { MapPin, IndianRupee, MessageCircle, Send, LogOut, X, Calendar } from "lucide-react";
+import { MapPin, IndianRupee, MessageCircle, Send, LogOut, X, Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -17,6 +17,7 @@ type SitePost = {
   price: string;
   description: string;
   deadline: string | null;
+  images: string[] | null;
   created_at: string;
 };
 
@@ -36,6 +37,7 @@ const AgentHome = () => {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [agentName, setAgentName] = useState("");
   const [selectedPost, setSelectedPost] = useState<SitePost | null>(null);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
   
   // Chat state
   const [chatOpen, setChatOpen] = useState(false);
@@ -292,8 +294,21 @@ const AgentHome = () => {
               <Card 
                 key={post.id} 
                 className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
-                onClick={() => setSelectedPost(post)}
+                onClick={() => {
+                  setSelectedPost(post);
+                  setCurrentImageIndex(0);
+                }}
               >
+                {/* Thumbnail Image */}
+                {post.images && post.images.length > 0 && (
+                  <div className="aspect-video w-full overflow-hidden">
+                    <img
+                      src={post.images[0]}
+                      alt={post.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
                 <CardHeader className="pb-3">
                   <CardTitle className="text-lg line-clamp-2">{post.title}</CardTitle>
                   <CardDescription className="flex items-center gap-1">
@@ -323,12 +338,60 @@ const AgentHome = () => {
 
       {/* Site Detail Dialog */}
       <Dialog open={!!selectedPost} onOpenChange={(open) => !open && setSelectedPost(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-xl">{selectedPost?.title}</DialogTitle>
           </DialogHeader>
           {selectedPost && (
             <div className="space-y-4">
+              {/* Image Gallery */}
+              {selectedPost.images && selectedPost.images.length > 0 && (
+                <div className="relative">
+                  <div className="aspect-video w-full overflow-hidden rounded-lg">
+                    <img
+                      src={selectedPost.images[currentImageIndex]}
+                      alt={`${selectedPost.title} - Image ${currentImageIndex + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  {selectedPost.images.length > 1 && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="icon"
+                        className="absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full opacity-80"
+                        onClick={() => setCurrentImageIndex(prev => 
+                          prev === 0 ? selectedPost.images!.length - 1 : prev - 1
+                        )}
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="icon"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full opacity-80"
+                        onClick={() => setCurrentImageIndex(prev => 
+                          prev === selectedPost.images!.length - 1 ? 0 : prev + 1
+                        )}
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
+                        {selectedPost.images.map((_, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => setCurrentImageIndex(idx)}
+                            className={`h-2 w-2 rounded-full transition-colors ${
+                              idx === currentImageIndex ? 'bg-white' : 'bg-white/50'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+              
               <div className="flex items-center gap-2 text-muted-foreground">
                 <MapPin className="h-5 w-5" />
                 <span>{selectedPost.location}</span>
