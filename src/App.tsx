@@ -14,7 +14,6 @@ import Architect from "./pages/Architect";
 import Admin from "./pages/Admin";
 import AgentAuth from "./pages/AgentAuth";
 import AgentHome from "./pages/AgentHome";
-import AdminChats from "./pages/AdminChats";
 import AdminAgentManager from "./pages/AdminAgentManager";
 import PropertyDetail from "./pages/PropertyDetail";
 import NotFound from "./pages/NotFound";
@@ -40,7 +39,6 @@ const App = () => (
           <Route path="/admin" element={<Admin />} />
           <Route path="/agent-auth" element={<AgentAuth />} />
           <Route path="/agent-home" element={<AgentHome />} />
-          <Route path="/admin-chats" element={<AdminChats />} />
           <Route path="/admin-agent-manager" element={<AdminAgentManager />} />
           <Route path="/property/:id" element={<PropertyDetail />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
