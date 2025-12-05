@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Plus, Trash2, MapPin, ImagePlus, X } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, MapPin, ImagePlus, X, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -38,6 +38,13 @@ const AdminAgentManager = () => {
   const [postImages, setPostImages] = useState<File[]>([]);
   const [imagePreview, setImagePreview] = useState<string[]>([]);
   const [creatingPost, setCreatingPost] = useState(false);
+
+  // Agent creation state
+  const [agentEmail, setAgentEmail] = useState("");
+  const [agentPassword, setAgentPassword] = useState("");
+  const [agentPhone, setAgentPhone] = useState("");
+  const [agentName, setAgentName] = useState("");
+  const [creatingAgent, setCreatingAgent] = useState(false);
 
   useEffect(() => {
     const checkAdminAccess = async () => {
@@ -226,6 +233,48 @@ const AdminAgentManager = () => {
         title: "Error deleting post",
         description: error.message,
       });
+    }
+  };
+
+  const handleCreateAgent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingAgent(true);
+
+    try {
+      const { data, error } = await supabase.functions.invoke("create-agent", {
+        body: {
+          email: agentEmail,
+          password: agentPassword,
+          phone: agentPhone,
+          name: agentName,
+        },
+      });
+
+      if (error) {
+        throw new Error(error.message || "Failed to create agent");
+      }
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to create agent");
+      }
+
+      toast({
+        title: "Agent account created!",
+        description: `Login credentials: ${agentEmail} / ${agentPassword}`,
+      });
+
+      setAgentEmail("");
+      setAgentPassword("");
+      setAgentPhone("");
+      setAgentName("");
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error creating agent",
+        description: error.message,
+      });
+    } finally {
+      setCreatingAgent(false);
     }
   };
 
@@ -431,6 +480,73 @@ const AdminAgentManager = () => {
                 ))}
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        {/* Create Agent Account */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <UserPlus className="h-5 w-5" />
+              <CardTitle>Create Agent Account</CardTitle>
+            </div>
+            <CardDescription>
+              Create a new agent account and provide login credentials
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreateAgent} className="grid gap-4 max-w-2xl">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="agentName">Full Name</Label>
+                  <Input
+                    id="agentName"
+                    placeholder="Enter agent's name"
+                    value={agentName}
+                    onChange={(e) => setAgentName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="agentPhone">Phone Number</Label>
+                  <Input
+                    id="agentPhone"
+                    type="tel"
+                    placeholder="Enter phone number"
+                    value={agentPhone}
+                    onChange={(e) => setAgentPhone(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="agentEmail">Email</Label>
+                  <Input
+                    id="agentEmail"
+                    type="email"
+                    placeholder="agent@example.com"
+                    value={agentEmail}
+                    onChange={(e) => setAgentEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="agentPassword">Password</Label>
+                  <Input
+                    id="agentPassword"
+                    type="text"
+                    placeholder="Enter password"
+                    value={agentPassword}
+                    onChange={(e) => setAgentPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <Button type="submit" disabled={creatingAgent} className="w-fit">
+                {creatingAgent ? "Creating..." : "Create Agent Account"}
+              </Button>
+            </form>
           </CardContent>
         </Card>
       </main>
