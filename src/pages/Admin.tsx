@@ -12,6 +12,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import * as XLSX from "xlsx";
+import { formatDistanceToNow } from "date-fns";
 
 type ArchitectPlan = {
   id: string;
@@ -810,7 +811,7 @@ const Admin = () => {
                         </TableCell>
                         <TableCell>{agent.phone}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">
-                          {new Date(agent.created_at).toLocaleDateString()}
+                          {formatDistanceToNow(new Date(agent.created_at), { addSuffix: true })}
                         </TableCell>
                       </TableRow>
                     ))}
