@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { MapPin, IndianRupee, MessageCircle, Send, LogOut, X } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { MapPin, IndianRupee, MessageCircle, Send, LogOut, X, Calendar } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -15,6 +16,7 @@ type SitePost = {
   location: string;
   price: string;
   description: string;
+  deadline: string | null;
   created_at: string;
 };
 
@@ -33,6 +35,7 @@ const AgentHome = () => {
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [agentName, setAgentName] = useState("");
+  const [selectedPost, setSelectedPost] = useState<SitePost | null>(null);
   
   // Chat state
   const [chatOpen, setChatOpen] = useState(false);
@@ -286,7 +289,11 @@ const AgentHome = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {sitePosts.map((post) => (
-              <Card key={post.id} className="overflow-hidden hover:shadow-lg transition-shadow">
+              <Card 
+                key={post.id} 
+                className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+                onClick={() => setSelectedPost(post)}
+              >
                 <CardHeader className="pb-3">
                   <CardTitle className="text-lg line-clamp-2">{post.title}</CardTitle>
                   <CardDescription className="flex items-center gap-1">
@@ -299,14 +306,54 @@ const AgentHome = () => {
                     <IndianRupee className="h-5 w-5" />
                     {post.price}
                   </div>
-                  <p className="text-sm text-muted-foreground line-clamp-3">{post.description}</p>
-                  <p className="text-xs text-muted-foreground">Posted on {formatDate(post.created_at)}</p>
+                  {post.deadline && (
+                    <div className="flex items-center gap-1 text-sm text-orange-600">
+                      <Calendar className="h-4 w-4" />
+                      Deadline: {new Date(post.deadline).toLocaleDateString()}
+                    </div>
+                  )}
+                  <p className="text-sm text-muted-foreground line-clamp-2">{post.description}</p>
+                  <p className="text-xs text-muted-foreground">Tap to view details</p>
                 </CardContent>
               </Card>
             ))}
           </div>
         )}
       </main>
+
+      {/* Site Detail Dialog */}
+      <Dialog open={!!selectedPost} onOpenChange={(open) => !open && setSelectedPost(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-xl">{selectedPost?.title}</DialogTitle>
+          </DialogHeader>
+          {selectedPost && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <MapPin className="h-5 w-5" />
+                <span>{selectedPost.location}</span>
+              </div>
+              <div className="flex items-center gap-2 text-2xl font-bold text-primary">
+                <IndianRupee className="h-6 w-6" />
+                <span>{selectedPost.price}</span>
+              </div>
+              {selectedPost.deadline && (
+                <div className="flex items-center gap-2 text-orange-600 font-medium">
+                  <Calendar className="h-5 w-5" />
+                  <span>Deadline: {new Date(selectedPost.deadline).toLocaleDateString()}</span>
+                </div>
+              )}
+              <div>
+                <h4 className="font-semibold mb-2">Description</h4>
+                <p className="text-muted-foreground whitespace-pre-wrap">{selectedPost.description}</p>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Posted on {formatDate(selectedPost.created_at)}
+              </p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Floating Chat Button */}
       <Sheet open={chatOpen} onOpenChange={setChatOpen}>

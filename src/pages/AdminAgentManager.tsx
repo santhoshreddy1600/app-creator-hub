@@ -15,6 +15,7 @@ type SitePost = {
   location: string;
   price: string;
   description: string;
+  deadline: string | null;
   created_at: string;
 };
 
@@ -31,6 +32,7 @@ const AdminAgentManager = () => {
   const [postLocation, setPostLocation] = useState("");
   const [postPrice, setPostPrice] = useState("");
   const [postDescription, setPostDescription] = useState("");
+  const [postDeadline, setPostDeadline] = useState("");
   const [creatingPost, setCreatingPost] = useState(false);
 
   useEffect(() => {
@@ -110,6 +112,7 @@ const AdminAgentManager = () => {
         location: postLocation,
         price: postPrice,
         description: postDescription,
+        deadline: postDeadline || null,
       });
 
       if (error) throw error;
@@ -123,6 +126,7 @@ const AdminAgentManager = () => {
       setPostLocation("");
       setPostPrice("");
       setPostDescription("");
+      setPostDeadline("");
       fetchSitePosts();
     } catch (error: any) {
       toast({
@@ -242,6 +246,15 @@ const AdminAgentManager = () => {
                   required
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="postDeadline">Deadline (Optional)</Label>
+                <Input
+                  id="postDeadline"
+                  type="date"
+                  value={postDeadline}
+                  onChange={(e) => setPostDeadline(e.target.value)}
+                />
+              </div>
               <Button type="submit" disabled={creatingPost}>
                 {creatingPost ? "Creating..." : "Create Site Post"}
               </Button>
@@ -279,6 +292,11 @@ const AdminAgentManager = () => {
                         {post.location}
                       </p>
                       <p className="text-sm font-medium text-primary mt-1">{post.price}</p>
+                      {post.deadline && (
+                        <p className="text-sm text-orange-600 mt-1">
+                          Deadline: {new Date(post.deadline).toLocaleDateString()}
+                        </p>
+                      )}
                       <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
                         {post.description}
                       </p>
