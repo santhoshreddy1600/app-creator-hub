@@ -483,65 +483,28 @@ const Admin = () => {
     setCreatingAgent(true);
 
     try {
-      // Check if email or phone already exists
-      const { data: existingProfiles, error: checkError } = await supabase
-        .from("profiles")
-        .select("phone")
-        .eq("phone", agentPhone)
-        .maybeSingle();
-
-      if (checkError && checkError.code !== 'PGRST116') {
-        throw checkError;
-      }
-
-      if (existingProfiles) {
-        throw new Error("An agent with this phone number already exists. Please use a different phone number.");
-      }
-
-      // Create auth user
-      const { data, error } = await supabase.auth.signUp({
-        email: agentEmail,
-        password: agentPassword,
-        options: {
-          data: {
-            phone: agentPhone || "",
-            full_name: agentName || "Agent",
-          },
+      // Use edge function to create agent (maintains admin session)
+      const { data, error } = await supabase.functions.invoke("create-agent", {
+        body: {
+          email: agentEmail,
+          password: agentPassword,
+          phone: agentPhone,
+          name: agentName,
         },
       });
 
       if (error) {
-        if (error.message.includes("already registered")) {
-          throw new Error("This email is already registered. Please use a different email.");
-        }
-        if (error.message.includes("duplicate") || error.message.includes("unique constraint") || error.message.includes("profiles_phone_key")) {
-          throw new Error("This phone number is already registered. Please use a different phone number.");
-        }
-        if (error.message.includes("Database error saving new user")) {
-          throw new Error("This phone number or email is already registered. Please use different credentials.");
-        }
-        throw error;
+        throw new Error(error.message || "Failed to create agent");
       }
 
-      // Add agent role
-      if (data.user) {
-        // Wait a moment for the profile to be created by the trigger
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        
-        const { error: roleError } = await supabase.rpc("admin_add_agent_role", {
-          target_user_id: data.user.id
-        });
-
-        if (roleError) {
-          console.error("Role error:", roleError);
-          throw new Error(`Failed to assign agent role: ${roleError.message}`);
-        }
-
-        toast({
-          title: "Agent account created!",
-          description: `Login credentials: ${agentEmail} / ${agentPassword}`,
-        });
+      if (!data.success) {
+        throw new Error(data.error || "Failed to create agent");
       }
+
+      toast({
+        title: "Agent account created!",
+        description: `Login credentials: ${agentEmail} / ${agentPassword}`,
+      });
 
       // Reset form
       setAgentEmail("");
