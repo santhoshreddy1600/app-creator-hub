@@ -5,9 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Plus, Trash2, MapPin, ImagePlus, X, UserPlus } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, MapPin, ImagePlus, X, UserPlus, MessageCircle, Send, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { formatDistanceToNow } from "date-fns";
 
 type SitePost = {
   id: string;
@@ -18,6 +21,29 @@ type SitePost = {
   deadline: string | null;
   images: string[] | null;
   created_at: string;
+};
+
+type Agent = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+};
+
+type AgentChat = {
+  id: string;
+  agent_id: string;
+  last_message: string | null;
+  last_message_at: string | null;
+  agent?: Agent;
+};
+
+type Message = {
+  id: string;
+  chat_id: string;
+  sender_id: string;
+  message: string;
+  created_at: string;
+  is_read: boolean;
 };
 
 const AdminAgentManager = () => {
@@ -45,6 +71,17 @@ const AdminAgentManager = () => {
   const [agentPhone, setAgentPhone] = useState("");
   const [agentName, setAgentName] = useState("");
   const [creatingAgent, setCreatingAgent] = useState(false);
+
+  // Agent Support Chat state
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [agentChats, setAgentChats] = useState<AgentChat[]>([]);
+  const [selectedChat, setSelectedChat] = useState<AgentChat | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [newMessage, setNewMessage] = useState("");
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [chatDialogOpen, setChatDialogOpen] = useState(false);
+  const [adminId, setAdminId] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const checkAdminAccess = async () => {
@@ -77,12 +114,156 @@ const AdminAgentManager = () => {
       }
 
       setIsAdmin(true);
+      setAdminId(session.user.id);
       setLoading(false);
       fetchSitePosts();
+      fetchAgentChats();
     };
 
     checkAdminAccess();
   }, [navigate, toast]);
+
+  const fetchAgentChats = async () => {
+    try {
+      // Get all agents
+      const { data: agentRoles } = await supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "agent");
+
+      if (!agentRoles || agentRoles.length === 0) return;
+
+      const agentIds = agentRoles.map(r => r.user_id);
+
+      // Get agent profiles
+      const { data: agentProfiles } = await supabase
+        .from("profiles")
+        .select("id, full_name, phone")
+        .in("id", agentIds);
+
+      setAgents(agentProfiles || []);
+
+      // Get existing chats
+      const { data: chats } = await supabase
+        .from("agent_admin_chats")
+        .select("*")
+        .order("last_message_at", { ascending: false });
+
+      // Combine chats with agent info
+      const chatsWithAgents = (chats || []).map(chat => ({
+        ...chat,
+        agent: agentProfiles?.find(a => a.id === chat.agent_id)
+      }));
+
+      setAgentChats(chatsWithAgents);
+    } catch (error) {
+      console.error("Error fetching agent chats:", error);
+    }
+  };
+
+  const openChatWithAgent = async (agent: Agent) => {
+    // Check if chat exists
+    let chat = agentChats.find(c => c.agent_id === agent.id);
+
+    if (!chat) {
+      // Create new chat
+      const { data, error } = await supabase
+        .from("agent_admin_chats")
+        .insert({ agent_id: agent.id })
+        .select()
+        .single();
+
+      if (error) {
+        toast({
+          variant: "destructive",
+          title: "Error creating chat",
+          description: error.message,
+        });
+        return;
+      }
+
+      chat = { ...data, agent };
+      setAgentChats(prev => [chat!, ...prev]);
+    }
+
+    setSelectedChat(chat);
+    setChatDialogOpen(true);
+    fetchMessages(chat.id);
+  };
+
+  const fetchMessages = async (chatId: string) => {
+    const { data, error } = await supabase
+      .from("agent_admin_messages")
+      .select("*")
+      .eq("chat_id", chatId)
+      .order("created_at", { ascending: true });
+
+    if (!error) {
+      setMessages(data || []);
+      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+    }
+  };
+
+  const handleSendMessage = async () => {
+    if (!newMessage.trim() || !selectedChat || !adminId) return;
+
+    setSendingMessage(true);
+    try {
+      const { error } = await supabase.from("agent_admin_messages").insert({
+        chat_id: selectedChat.id,
+        sender_id: adminId,
+        message: newMessage.trim(),
+      });
+
+      if (error) throw error;
+
+      // Update chat's last message
+      await supabase
+        .from("agent_admin_chats")
+        .update({
+          last_message: newMessage.trim(),
+          last_message_at: new Date().toISOString(),
+        })
+        .eq("id", selectedChat.id);
+
+      setNewMessage("");
+      fetchMessages(selectedChat.id);
+      fetchAgentChats();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error sending message",
+        description: error.message,
+      });
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  // Subscribe to new messages
+  useEffect(() => {
+    if (!selectedChat) return;
+
+    const channel = supabase
+      .channel(`admin-chat-${selectedChat.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "agent_admin_messages",
+          filter: `chat_id=eq.${selectedChat.id}`,
+        },
+        () => {
+          fetchMessages(selectedChat.id);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [selectedChat]);
 
   const fetchSitePosts = async () => {
     setLoadingPosts(true);
@@ -549,7 +730,120 @@ const AdminAgentManager = () => {
             </form>
           </CardContent>
         </Card>
+
+        {/* Agent Support */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <MessageCircle className="h-5 w-5" />
+              <CardTitle>Agent Support</CardTitle>
+            </div>
+            <CardDescription>
+              Chat directly with agents to provide support
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {agents.length === 0 ? (
+              <div className="text-center py-8">
+                <User className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <p className="text-muted-foreground">No agents registered yet</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {agents.map((agent) => {
+                  const chat = agentChats.find(c => c.agent_id === agent.id);
+                  return (
+                    <div
+                      key={agent.id}
+                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent/50 transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                          <User className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="font-medium">{agent.full_name || "Agent"}</p>
+                          <p className="text-sm text-muted-foreground">{agent.phone}</p>
+                          {chat?.last_message && (
+                            <p className="text-xs text-muted-foreground line-clamp-1 max-w-[200px]">
+                              {chat.last_message}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openChatWithAgent(agent)}
+                        className="gap-2"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        Chat
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </main>
+
+      {/* Chat Dialog */}
+      <Dialog open={chatDialogOpen} onOpenChange={setChatDialogOpen}>
+        <DialogContent className="max-w-lg h-[600px] flex flex-col p-0">
+          <DialogHeader className="p-4 border-b">
+            <DialogTitle className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              {selectedChat?.agent?.full_name || "Agent Chat"}
+            </DialogTitle>
+          </DialogHeader>
+          
+          <ScrollArea className="flex-1 p-4">
+            <div className="space-y-3">
+              {messages.length === 0 ? (
+                <p className="text-center text-muted-foreground py-8">
+                  No messages yet. Start the conversation!
+                </p>
+              ) : (
+                messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`flex ${msg.sender_id === adminId ? "justify-end" : "justify-start"}`}
+                  >
+                    <div
+                      className={`max-w-[80%] rounded-lg px-3 py-2 ${
+                        msg.sender_id === adminId
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted"
+                      }`}
+                    >
+                      <p className="text-sm">{msg.message}</p>
+                      <p className="text-xs opacity-70 mt-1">
+                        {formatDistanceToNow(new Date(msg.created_at), { addSuffix: true })}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+          </ScrollArea>
+
+          <div className="p-4 border-t flex gap-2">
+            <Input
+              placeholder="Type a message..."
+              value={newMessage}
+              onChange={(e) => setNewMessage(e.target.value)}
+              onKeyPress={(e) => e.key === "Enter" && !sendingMessage && handleSendMessage()}
+              disabled={sendingMessage}
+            />
+            <Button onClick={handleSendMessage} disabled={sendingMessage || !newMessage.trim()}>
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
