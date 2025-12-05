@@ -263,6 +263,37 @@ const Admin = () => {
     }
   };
 
+  const handleDeleteAgent = async (agentId: string) => {
+    if (!confirm("Are you sure you want to delete this agent account? This action cannot be undone.")) {
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase.functions.invoke("delete-agent", {
+        body: { agentId },
+      });
+
+      if (error) throw error;
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to delete agent");
+      }
+
+      toast({
+        title: "Agent deleted",
+        description: "The agent account has been successfully deleted.",
+      });
+
+      fetchAgents();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error deleting agent",
+        description: error.message,
+      });
+    }
+  };
+
   const exportToExcel = (data: any[], filename: string) => {
     const worksheet = XLSX.utils.json_to_sheet(data);
     const workbook = XLSX.utils.book_new();
@@ -737,6 +768,7 @@ const Admin = () => {
                       <TableHead>Name</TableHead>
                       <TableHead>Phone</TableHead>
                       <TableHead>Joined</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -758,6 +790,16 @@ const Admin = () => {
                         <TableCell>{agent.phone}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {formatDistanceToNow(new Date(agent.created_at), { addSuffix: true })}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteAgent(agent.id)}
+                            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))}
