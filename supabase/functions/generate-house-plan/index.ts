@@ -51,10 +51,10 @@ serve(async (req) => {
       );
     }
     
-    const apiKey = Deno.env.get("FREEPIK_API_KEY");
+    const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "Freepik API key not configured", success: false }),
+        JSON.stringify({ error: "Lovable API key not configured", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -171,8 +171,7 @@ serve(async (req) => {
       
       // Living room
       if (distribution.hasLivingRoom) {
-        roomsWithDimensions.push(`LIVING BEDROOM ${bedroomCounter} (${livingW}x${livingL})`);
-        bedroomCounter++;
+        roomsWithDimensions.push(`LIVING ROOM (${livingW}x${livingL})`);
       }
       
       // Additional bedrooms
@@ -195,7 +194,7 @@ serve(async (req) => {
       // Balconies
       const balconyCount = Math.min(4, distribution.bedrooms + 1);
       for (let bal = 0; bal < balconyCount; bal++) {
-        roomsWithDimensions.push(`BALCONI${bal === 0 ? 'E' : 'ES'} (${balconyW}x${balconyL})`);
+        roomsWithDimensions.push(`BALCONY (${balconyW}x${balconyL})`);
       }
 
       const roomsList = roomsWithDimensions.join(', ');
@@ -203,7 +202,7 @@ serve(async (req) => {
       return `Professional 2D architectural floor plan, black and white technical drawing style, top-down view of ${bhk} BHK house ${floorName}, clean white background with black line work, thick black walls forming room boundaries, each room clearly labeled with room name and dimensions in parentheses format like "MASTER BEDROOM 1 (26x25)", rooms: ${roomsList}, furniture outlines inside rooms (beds rectangles, sofa shapes, dining table, kitchen counter), door openings with quarter-circle swing arcs, window symbols on exterior walls, compass rose in bottom right corner showing N S E W directions, title block at bottom center reading "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN" with "TOTAL AREA: ${sqft} SQ FT" and "SCALE: 1/8" = 1'-0", dashed line border around entire plan, small circles with plus symbols at exterior corners, ${facing.toUpperCase()} facing entrance${distribution.hasStairsUp ? ', staircase marked with UP arrow' : ''}${distribution.hasStairsDown ? ', staircase marked with DN arrow' : ''}, professional architectural blueprint style, ultra detailed, high resolution, crisp clean lines`;
     };
 
-    console.log(`Generating ${floors} floor plans with Freepik AI...`);
+    console.log(`Generating ${floors} floor plans with Gemini AI...`);
 
     const floorPlanImages: string[] = [];
     
@@ -212,70 +211,83 @@ serve(async (req) => {
       console.log(`Generating ${floorNames[i]} plan...`);
       console.log(`Prompt: ${floorPrompt.substring(0, 300)}...`);
 
-      const response = await fetch("https://api.freepik.com/v1/ai/text-to-image", {
+      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: {
-          "x-freepik-api-key": apiKey,
+          "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          prompt: floorPrompt,
-          negative_prompt: "3D render, 3D rendering, photorealistic, colored, colorful, digital art, computer generated, CGI, exterior view, building facade, house front, outside view, street view, cars, landscaping, trees, perspective view, isometric, blurry, low quality, distorted, multiple floors in one image, realistic photo, watercolor, oil painting, cartoon, anime, vibrant colors, neon, gradient backgrounds, shadows, shading, grayscale gradient, gray walls, dark background",
-          styling: {
-            style: "photo"
-          },
-          image: {
-            size: "square_1_1"
-          }
+          model: "google/gemini-2.5-flash-image-preview",
+          messages: [
+            {
+              role: "user",
+              content: floorPrompt
+            }
+          ],
+          modalities: ["image", "text"]
         })
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
-        console.error(`Freepik error for ${floorNames[i]}:`, data);
+        const errorText = await response.text();
+        console.error(`Gemini error for ${floorNames[i]}:`, errorText);
         
         if (response.status === 429) {
           return new Response(
             JSON.stringify({ 
-              error: "Freepik AI service at capacity. Try again in a few minutes.", 
+              error: "AI service at capacity. Please try again in a few minutes.", 
               success: false 
             }),
             { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
+
+        if (response.status === 402) {
+          return new Response(
+            JSON.stringify({ 
+              error: "AI service credits exhausted. Please contact support.", 
+              success: false 
+            }),
+            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
         
         return new Response(
           JSON.stringify({ 
-            error: data.message || `Failed to generate ${floorNames[i]} plan with Freepik.`, 
+            error: `Failed to generate ${floorNames[i]} plan.`, 
             success: false 
           }),
           { status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      if (!data.data?.[0]?.base64) {
-        console.error(`No image from Freepik for ${floorNames[i]}:`, data);
+      const data = await response.json();
+      console.log(`Gemini response for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
+
+      const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+      
+      if (!imageUrl) {
+        console.error(`No image from Gemini for ${floorNames[i]}:`, data);
         return new Response(
           JSON.stringify({ 
-            error: `Invalid response from Freepik for ${floorNames[i]}`, 
+            error: `No image generated for ${floorNames[i]}`, 
             success: false 
           }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
-      const imageUrl = `data:image/png;base64,${data.data[0].base64}`;
       floorPlanImages.push(imageUrl);
       console.log(`${floorNames[i]} generated successfully`);
       
       // Add delay between requests to avoid rate limiting
       if (i < floors - 1) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        await new Promise(resolve => setTimeout(resolve, 1000));
       }
     }
 
-    console.log(`All ${floors} floor plans generated successfully with Freepik`);
+    console.log(`All ${floors} floor plans generated successfully with Gemini`);
 
     const { error: updateError } = await supabaseClient
       .from("architect_plans")
