@@ -63,6 +63,19 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
+
+    // Fetch floor configurations and vasthu config from database
+    const { data: planData, error: planError } = await supabaseClient
+      .from("architect_plans")
+      .select("floor_configurations, vasthu_config")
+      .eq("id", planId)
+      .single();
+
+    const floorConfigurations = planData?.floor_configurations || [];
+    const vasthuConfig = planData?.vasthu_config || null;
+
+    console.log("Floor configurations:", JSON.stringify(floorConfigurations));
+    console.log("Vasthu config:", JSON.stringify(vasthuConfig));
     
     // Define floor names
     const floorNames = ['Ground Floor', 'First Floor', 'Second Floor', 'Third Floor', 'Fourth Floor'];
@@ -137,6 +150,9 @@ serve(async (req) => {
       const floorName = floorNames[floorIndex];
       const distribution = getRoomDistribution(bhk, totalFloors, floorIndex);
       
+      // Get floor-specific configuration if available
+      const floorConfig = floorConfigurations[floorIndex] || null;
+      
       const plotWidth = width || Math.round(Math.sqrt(sqft * 1.2));
       const plotLength = length || Math.round(sqft / plotWidth);
       
@@ -160,43 +176,145 @@ serve(async (req) => {
       let roomsWithDimensions = [];
       let bedroomCounter = 1;
       
-      // Master bedroom first
-      if (distribution.bedrooms > 0) {
-        roomsWithDimensions.push(`MASTER BEDROOM ${bedroomCounter} (${masterW}x${masterL})`);
-        bedroomCounter++;
-      }
+      // Map floor purpose to room configuration
+      const purposeLabels: Record<string, string> = {
+        'parking': 'PARKING AREA',
+        'single_room': 'SINGLE ROOM',
+        '1bhk': '1 BHK UNIT',
+        '2bhk': '2 BHK UNIT',
+        '3bhk': '3 BHK UNIT',
+        'office': 'OFFICE SPACE',
+        'commercial': 'COMMERCIAL SPACE',
+        'storage': 'STORAGE AREA',
+        'terrace': 'TERRACE'
+      };
       
-      // Living room
-      if (distribution.hasLivingRoom) {
-        roomsWithDimensions.push(`LIVING ROOM (${livingW}x${livingL})`);
-      }
+      const featureLabels: Record<string, string> = {
+        'home_theater': 'HOME THEATER',
+        'entertainment': 'ENTERTAINMENT ROOM',
+        'gym': 'GYM / FITNESS ROOM',
+        'smart_home': 'SMART HOME CONTROL CENTER',
+        'home_office': 'HOME OFFICE',
+        'library': 'LIBRARY / STUDY',
+        'game_room': 'GAME ROOM',
+        'wine_cellar': 'WINE CELLAR',
+        'spa': 'SPA / SAUNA',
+        'pool': 'SWIMMING POOL',
+        'garden': 'INDOOR GARDEN',
+        'servant_quarter': 'SERVANT QUARTER'
+      };
       
-      // Additional bedrooms
-      for (let b = 1; b < distribution.bedrooms; b++) {
-        roomsWithDimensions.push(`BEDROOM ${bedroomCounter} (${bedroomW}x${bedroomL})`);
-        bedroomCounter++;
-      }
-      
-      // Kitchen and dining
-      if (distribution.hasKitchen) {
-        roomsWithDimensions.push(`KITCHEN (${kitchenW}x${kitchenL})`);
-        roomsWithDimensions.push(`DINING (${diningW}x${diningL})`);
-      }
-      
-      // Bathrooms
-      for (let bath = 0; bath < distribution.bathrooms; bath++) {
+      // Handle special floor purposes
+      if (floorConfig?.purpose === 'parking') {
+        roomsWithDimensions.push(`PARKING AREA (${plotWidth}x${plotLength})`);
+        roomsWithDimensions.push('SECURITY CABIN');
+        // Add features if any
+        if (floorConfig?.features?.length > 0) {
+          floorConfig.features.forEach((feature: string) => {
+            if (featureLabels[feature]) {
+              roomsWithDimensions.push(featureLabels[feature]);
+            }
+          });
+        }
+      } else if (floorConfig?.purpose === 'terrace') {
+        roomsWithDimensions.push(`OPEN TERRACE (${plotWidth}x${plotLength})`);
+        roomsWithDimensions.push('TERRACE GARDEN');
+        // Add features if any
+        if (floorConfig?.features?.length > 0) {
+          floorConfig.features.forEach((feature: string) => {
+            if (featureLabels[feature]) {
+              roomsWithDimensions.push(featureLabels[feature]);
+            }
+          });
+        }
+      } else if (floorConfig?.purpose === 'office' || floorConfig?.purpose === 'commercial') {
+        roomsWithDimensions.push(`MAIN HALL (${livingW}x${livingL})`);
+        roomsWithDimensions.push(`MEETING ROOM (${bedroomW}x${bedroomL})`);
+        roomsWithDimensions.push(`OFFICE CABIN (${bedroomW}x${bedroomL})`);
+        roomsWithDimensions.push('RECEPTION');
         roomsWithDimensions.push(`BATHROOM (${bathW}x${bathL})`);
+        // Add features if any
+        if (floorConfig?.features?.length > 0) {
+          floorConfig.features.forEach((feature: string) => {
+            if (featureLabels[feature]) {
+              roomsWithDimensions.push(featureLabels[feature]);
+            }
+          });
+        }
+      } else {
+        // Standard residential floor layout
+        // Master bedroom first
+        if (distribution.bedrooms > 0) {
+          roomsWithDimensions.push(`MASTER BEDROOM ${bedroomCounter} (${masterW}x${masterL})`);
+          bedroomCounter++;
+        }
+        
+        // Living room
+        if (distribution.hasLivingRoom) {
+          roomsWithDimensions.push(`LIVING ROOM (${livingW}x${livingL})`);
+        }
+        
+        // Additional bedrooms
+        for (let b = 1; b < distribution.bedrooms; b++) {
+          roomsWithDimensions.push(`BEDROOM ${bedroomCounter} (${bedroomW}x${bedroomL})`);
+          bedroomCounter++;
+        }
+        
+        // Kitchen and dining
+        if (distribution.hasKitchen) {
+          roomsWithDimensions.push(`KITCHEN (${kitchenW}x${kitchenL})`);
+          roomsWithDimensions.push(`DINING (${diningW}x${diningL})`);
+        }
+        
+        // Bathrooms
+        for (let bath = 0; bath < distribution.bathrooms; bath++) {
+          roomsWithDimensions.push(`BATHROOM (${bathW}x${bathL})`);
+        }
+        
+        // Balconies
+        const balconyCount = Math.min(4, distribution.bedrooms + 1);
+        for (let bal = 0; bal < balconyCount; bal++) {
+          roomsWithDimensions.push(`BALCONY (${balconyW}x${balconyL})`);
+        }
+        
+        // Add advanced features if specified
+        if (floorConfig?.features?.length > 0) {
+          floorConfig.features.forEach((feature: string) => {
+            if (featureLabels[feature]) {
+              roomsWithDimensions.push(featureLabels[feature]);
+            }
+          });
+        }
       }
       
-      // Balconies
-      const balconyCount = Math.min(4, distribution.bedrooms + 1);
-      for (let bal = 0; bal < balconyCount; bal++) {
-        roomsWithDimensions.push(`BALCONY (${balconyW}x${balconyL})`);
+      // Build Vasthu placement instructions
+      let vasthuInstructions = '';
+      if (vasthuConfig?.enabled) {
+        const vasthuPlacements = floorConfig?.vasthuPlacements || [];
+        if (vasthuPlacements.length > 0) {
+          const placementDescriptions: Record<string, string> = {
+            'pooja_northeast': 'Pooja room in northeast corner',
+            'kitchen_southeast': 'Kitchen in southeast corner',
+            'master_southwest': 'Master bedroom in southwest corner',
+            'living_north': 'Living room in north side',
+            'dining_west': 'Dining area in west side',
+            'study_east': 'Study in east side',
+            'bathroom_northwest': 'Bathroom in northwest corner',
+            'stairs_south': 'Staircase in south/southwest'
+          };
+          vasthuInstructions = ' Vasthu compliant layout: ' + vasthuPlacements.map((p: string) => placementDescriptions[p] || '').filter(Boolean).join(', ') + '.';
+        }
+        
+        // Add borewell for ground floor
+        if (floorIndex === 0 && vasthuConfig.borewellDirection) {
+          vasthuInstructions += ` Borewell location marked in ${vasthuConfig.borewellDirection.toUpperCase()}.`;
+        }
       }
 
       const roomsList = roomsWithDimensions.join(', ');
+      const purposeLabel = floorConfig?.purpose ? purposeLabels[floorConfig.purpose] || '' : '';
 
-      return `Generate a professional 2D architectural floor plan image. Black and white technical drawing style, top-down view of ${bhk} BHK house ${floorName}. Clean white background with black line work, thick black walls forming room boundaries. Each room clearly labeled with room name and dimensions. Rooms: ${roomsList}. Include furniture outlines inside rooms (beds, sofa, dining table, kitchen counter). Door openings with quarter-circle swing arcs, window symbols on exterior walls. Compass rose showing ${facing.toUpperCase()} facing entrance. Title: "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN - ${sqft} SQ FT"${distribution.hasStairsUp ? ', staircase marked with UP arrow' : ''}${distribution.hasStairsDown ? ', staircase marked with DN arrow' : ''}. Professional architectural blueprint style, ultra detailed, high resolution.`;
+      return `Generate a professional 2D architectural floor plan image. Black and white technical drawing style, top-down view of ${bhk} BHK house ${floorName}${purposeLabel ? ` (${purposeLabel})` : ''}. Clean white background with black line work, thick black walls forming room boundaries. Each room clearly labeled with room name and dimensions. Rooms: ${roomsList}. Include furniture outlines inside rooms (beds, sofa, dining table, kitchen counter). Door openings with quarter-circle swing arcs, window symbols on exterior walls. Compass rose showing ${facing.toUpperCase()} facing entrance. Title: "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN - ${sqft} SQ FT"${distribution.hasStairsUp ? ', staircase marked with UP arrow' : ''}${distribution.hasStairsDown ? ', staircase marked with DN arrow' : ''}.${vasthuInstructions} Professional architectural blueprint style, ultra detailed, high resolution.`;
     };
 
     console.log(`Generating ${floors} floor plans with Gemini AI...`);

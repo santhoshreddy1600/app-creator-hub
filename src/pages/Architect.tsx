@@ -160,7 +160,7 @@ const Architect = () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      // Create plan record
+      // Create plan record with floor configurations
       const { data: planData, error: planError } = await supabase
         .from("architect_plans")
         .insert({
@@ -174,7 +174,9 @@ const Architect = () => {
           amount,
           width: width ? parseFloat(width) : null,
           length: length ? parseFloat(length) : null,
-        })
+          floor_configurations: floorConfigs.length > 0 ? floorConfigs : null,
+          vasthu_config: vasthuConfig.enabled ? vasthuConfig : null,
+        } as any)
         .select()
         .single();
 
@@ -252,6 +254,8 @@ const Architect = () => {
             amount: currentAmount,
             width: width ? parseFloat(width) : null,
             length: length ? parseFloat(length) : null,
+            floorConfigurations: floorConfigs.length > 0 ? floorConfigs : null,
+            vasthuConfig: vasthuConfig.enabled ? vasthuConfig : null,
           }
         });
       } catch (notifyError) {

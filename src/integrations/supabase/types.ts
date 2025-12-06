@@ -131,6 +131,7 @@ export type Database = {
           bhk: number
           created_at: string | null
           facing: string
+          floor_configurations: Json | null
           floors: number
           id: string
           length: number | null
@@ -140,6 +141,7 @@ export type Database = {
           sqft: number
           user_id: string
           utr_number: string | null
+          vasthu_config: Json | null
           width: number | null
         }
         Insert: {
@@ -148,6 +150,7 @@ export type Database = {
           bhk: number
           created_at?: string | null
           facing: string
+          floor_configurations?: Json | null
           floors?: number
           id?: string
           length?: number | null
@@ -157,6 +160,7 @@ export type Database = {
           sqft: number
           user_id: string
           utr_number?: string | null
+          vasthu_config?: Json | null
           width?: number | null
         }
         Update: {
@@ -165,6 +169,7 @@ export type Database = {
           bhk?: number
           created_at?: string | null
           facing?: string
+          floor_configurations?: Json | null
           floors?: number
           id?: string
           length?: number | null
@@ -174,6 +179,7 @@ export type Database = {
           sqft?: number
           user_id?: string
           utr_number?: string | null
+          vasthu_config?: Json | null
           width?: number | null
         }
         Relationships: [
