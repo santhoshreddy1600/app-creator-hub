@@ -51,10 +51,10 @@ serve(async (req) => {
       );
     }
     
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
+    const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "Lovable API key not configured", success: false }),
+        JSON.stringify({ error: "Gemini API key not configured", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -63,9 +63,6 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
-    
-    // Calculate area per floor
-    const areaPerFloor = Math.round(sqft / floors);
     
     // Define floor names
     const floorNames = ['Ground Floor', 'First Floor', 'Second Floor', 'Third Floor', 'Fourth Floor'];
@@ -199,7 +196,7 @@ serve(async (req) => {
 
       const roomsList = roomsWithDimensions.join(', ');
 
-      return `Professional 2D architectural floor plan, black and white technical drawing style, top-down view of ${bhk} BHK house ${floorName}, clean white background with black line work, thick black walls forming room boundaries, each room clearly labeled with room name and dimensions in parentheses format like "MASTER BEDROOM 1 (26x25)", rooms: ${roomsList}, furniture outlines inside rooms (beds rectangles, sofa shapes, dining table, kitchen counter), door openings with quarter-circle swing arcs, window symbols on exterior walls, compass rose in bottom right corner showing N S E W directions, title block at bottom center reading "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN" with "TOTAL AREA: ${sqft} SQ FT" and "SCALE: 1/8" = 1'-0", dashed line border around entire plan, small circles with plus symbols at exterior corners, ${facing.toUpperCase()} facing entrance${distribution.hasStairsUp ? ', staircase marked with UP arrow' : ''}${distribution.hasStairsDown ? ', staircase marked with DN arrow' : ''}, professional architectural blueprint style, ultra detailed, high resolution, crisp clean lines`;
+      return `Generate a professional 2D architectural floor plan image. Black and white technical drawing style, top-down view of ${bhk} BHK house ${floorName}. Clean white background with black line work, thick black walls forming room boundaries. Each room clearly labeled with room name and dimensions. Rooms: ${roomsList}. Include furniture outlines inside rooms (beds, sofa, dining table, kitchen counter). Door openings with quarter-circle swing arcs, window symbols on exterior walls. Compass rose showing ${facing.toUpperCase()} facing entrance. Title: "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN - ${sqft} SQ FT"${distribution.hasStairsUp ? ', staircase marked with UP arrow' : ''}${distribution.hasStairsDown ? ', staircase marked with DN arrow' : ''}. Professional architectural blueprint style, ultra detailed, high resolution.`;
     };
 
     console.log(`Generating ${floors} floor plans with Gemini AI...`);
@@ -211,21 +208,19 @@ serve(async (req) => {
       console.log(`Generating ${floorNames[i]} plan...`);
       console.log(`Prompt: ${floorPrompt.substring(0, 300)}...`);
 
-      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      // Use Gemini API directly for image generation
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${apiKey}`, {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: "google/gemini-2.5-flash-image-preview",
-          messages: [
-            {
-              role: "user",
-              content: floorPrompt
-            }
-          ],
-          modalities: ["image", "text"]
+          contents: [{
+            parts: [{ text: floorPrompt }]
+          }],
+          generationConfig: {
+            responseModalities: ["TEXT", "IMAGE"]
+          }
         })
       });
 
@@ -242,20 +237,10 @@ serve(async (req) => {
             { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
-
-        if (response.status === 402) {
-          return new Response(
-            JSON.stringify({ 
-              error: "AI service credits exhausted. Please contact support.", 
-              success: false 
-            }),
-            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
         
         return new Response(
           JSON.stringify({ 
-            error: `Failed to generate ${floorNames[i]} plan.`, 
+            error: `Failed to generate ${floorNames[i]} plan: ${errorText}`, 
             success: false 
           }),
           { status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -265,13 +250,25 @@ serve(async (req) => {
       const data = await response.json();
       console.log(`Gemini response for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
 
-      const imageUrl = data.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+      // Extract image from Gemini response
+      let imageUrl = null;
+      const candidates = data.candidates || [];
+      for (const candidate of candidates) {
+        const parts = candidate.content?.parts || [];
+        for (const part of parts) {
+          if (part.inlineData?.data && part.inlineData?.mimeType) {
+            imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+            break;
+          }
+        }
+        if (imageUrl) break;
+      }
       
       if (!imageUrl) {
-        console.error(`No image from Gemini for ${floorNames[i]}:`, data);
+        console.error(`No image from Gemini for ${floorNames[i]}:`, JSON.stringify(data));
         return new Response(
           JSON.stringify({ 
-            error: `No image generated for ${floorNames[i]}`, 
+            error: `No image generated for ${floorNames[i]}. The AI may not have produced an image.`, 
             success: false 
           }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -283,7 +280,7 @@ serve(async (req) => {
       
       // Add delay between requests to avoid rate limiting
       if (i < floors - 1) {
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await new Promise(resolve => setTimeout(resolve, 2000));
       }
     }
 
