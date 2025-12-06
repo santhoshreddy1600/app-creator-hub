@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import paymentQR100 from "@/assets/payment-qr-100.jpeg";
 import paymentQR200 from "@/assets/payment-qr-200.jpeg";
+import FloorConfiguration, { FloorConfig, VasthuConfig } from "@/components/FloorConfiguration";
 
 const Architect = () => {
   const navigate = useNavigate();
@@ -33,6 +34,28 @@ const Architect = () => {
   const [currentAmount, setCurrentAmount] = useState(100);
   const [progressStatus, setProgressStatus] = useState<"idle" | "waiting_approval" | "generating" | "completed">("idle");
   const [progressMessage, setProgressMessage] = useState("");
+  const [floorConfigs, setFloorConfigs] = useState<FloorConfig[]>([]);
+  const [vasthuConfig, setVasthuConfig] = useState<VasthuConfig>({ enabled: false, borewellDirection: "" });
+
+  const handleFloorConfigChange = (configs: FloorConfig[], vasthu: VasthuConfig) => {
+    setFloorConfigs(configs);
+    setVasthuConfig(vasthu);
+  };
+
+  const resetForm = () => {
+    setSqft("");
+    setBhk("");
+    setFacing("");
+    setWidth("");
+    setLength("");
+    setFloors("1");
+    setGeneratedPlan("");
+    setCurrentPlanId(null);
+    setProgressStatus("idle");
+    setProgressMessage("");
+    setFloorConfigs([]);
+    setVasthuConfig({ enabled: false, borewellDirection: "" });
+  };
 
   // Auto-calculate sqft from width and length
   useEffect(() => {
@@ -364,6 +387,16 @@ const Architect = () => {
               </Select>
             </div>
 
+            {/* Floor-by-Floor Configuration */}
+            {parseInt(floors) > 0 && (
+              <div className="pt-4 border-t">
+                <FloorConfiguration 
+                  floors={parseInt(floors)} 
+                  onConfigChange={handleFloorConfigChange}
+                />
+              </div>
+            )}
+
             {/* Vastu Suggestions */}
             {facing && (
               <Card className="bg-muted/50 border-primary/20">
@@ -619,18 +652,7 @@ const Architect = () => {
                           </Button>
                           
                           <Button 
-                            onClick={() => {
-                              setSqft("");
-                              setBhk("");
-                              setFacing("");
-                              setWidth("");
-                              setLength("");
-                              setFloors("1");
-                              setGeneratedPlan("");
-                              setCurrentPlanId(null);
-                              setProgressStatus("idle");
-                              setProgressMessage("");
-                            }}
+                            onClick={resetForm}
                             className="w-full gap-2"
                           >
                             <Sparkles className="h-4 w-4" />
@@ -668,18 +690,7 @@ const Architect = () => {
                             Download Floor Plan
                           </Button>
                           <Button 
-                            onClick={() => {
-                              setSqft("");
-                              setBhk("");
-                              setFacing("");
-                              setWidth("");
-                              setLength("");
-                              setFloors("1");
-                              setGeneratedPlan("");
-                              setCurrentPlanId(null);
-                              setProgressStatus("idle");
-                              setProgressMessage("");
-                            }}
+                            onClick={resetForm}
                             className="w-full gap-2"
                           >
                             <Sparkles className="h-4 w-4" />
@@ -715,18 +726,7 @@ const Architect = () => {
                           Download
                         </Button>
                         <Button 
-                          onClick={() => {
-                            setSqft("");
-                            setBhk("");
-                            setFacing("");
-                            setWidth("");
-                            setLength("");
-                            setFloors("1");
-                            setGeneratedPlan("");
-                            setCurrentPlanId(null);
-                            setProgressStatus("idle");
-                            setProgressMessage("");
-                          }}
+                          onClick={resetForm}
                           className="w-full gap-2"
                         >
                           <Sparkles className="h-4 w-4" />
