@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ChevronDown, ChevronUp, Home, Compass, Droplets } from "lucide-react";
+import { ChevronDown, ChevronUp, Home, Compass, Droplets, ArrowUpDown, DoorOpen } from "lucide-react";
 
 // Floor purpose options
 const FLOOR_PURPOSES = [
@@ -80,6 +80,8 @@ export interface VasthuConfig {
   enabled: boolean;
   borewellDirection: string;
   entrancePosition: string;
+  secondaryEntrance: string;
+  hasLift: boolean;
 }
 
 interface FloorConfigurationProps {
@@ -104,6 +106,8 @@ export const FloorConfiguration = ({ floors, onConfigChange }: FloorConfiguratio
     enabled: false,
     borewellDirection: "",
     entrancePosition: "",
+    secondaryEntrance: "",
+    hasLift: false,
   });
   const [expandedFloors, setExpandedFloors] = useState<number[]>([0]);
 
@@ -209,31 +213,87 @@ export const FloorConfiguration = ({ floors, onConfigChange }: FloorConfiguratio
       {/* Entrance Position (only shown when Vasthu is enabled) */}
       {vasthuConfig.enabled && (
         <Card className="bg-muted/30 border-primary/20">
-          <CardContent className="pt-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <Home className="h-4 w-4 text-primary" />
-              <Label className="text-sm font-medium">Main Entrance Position</Label>
+          <CardContent className="pt-4 space-y-4">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <DoorOpen className="h-4 w-4 text-primary" />
+                <Label className="text-sm font-medium">Main Entrance Position</Label>
+              </div>
+              <Select
+                value={vasthuConfig.entrancePosition}
+                onValueChange={(value) => 
+                  setVasthuConfig(prev => ({ ...prev, entrancePosition: value }))
+                }
+              >
+                <SelectTrigger className="bg-background">
+                  <SelectValue placeholder="Select main entrance direction" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ENTRANCE_POSITIONS.map((pos) => (
+                    <SelectItem key={pos.value} value={pos.value}>
+                      {pos.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                North and East entrances are considered most auspicious in Vasthu
+              </p>
             </div>
-            <Select
-              value={vasthuConfig.entrancePosition}
-              onValueChange={(value) => 
-                setVasthuConfig(prev => ({ ...prev, entrancePosition: value }))
-              }
-            >
-              <SelectTrigger className="bg-background">
-                <SelectValue placeholder="Select entrance direction" />
-              </SelectTrigger>
-              <SelectContent>
-                {ENTRANCE_POSITIONS.map((pos) => (
-                  <SelectItem key={pos.value} value={pos.value}>
-                    {pos.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              North and East entrances are considered most auspicious in Vasthu
-            </p>
+
+            {/* Secondary Entrance (Optional) */}
+            <div className="space-y-3 pt-2 border-t border-border/50">
+              <div className="flex items-center gap-2">
+                <Home className="h-4 w-4 text-muted-foreground" />
+                <Label className="text-sm font-medium">Secondary Entrance (Optional)</Label>
+              </div>
+              <Select
+                value={vasthuConfig.secondaryEntrance}
+                onValueChange={(value) => 
+                  setVasthuConfig(prev => ({ ...prev, secondaryEntrance: value }))
+                }
+              >
+                <SelectTrigger className="bg-background">
+                  <SelectValue placeholder="No secondary entrance" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No Secondary Entrance</SelectItem>
+                  {ENTRANCE_POSITIONS.filter(pos => pos.value !== vasthuConfig.entrancePosition).map((pos) => (
+                    <SelectItem key={pos.value} value={pos.value}>
+                      {pos.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Add a second entrance for service access or back entry
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Lift Option (for multi-floor buildings) */}
+      {floors > 1 && (
+        <Card className="bg-muted/30 border-accent/20">
+          <CardContent className="pt-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ArrowUpDown className="h-4 w-4 text-accent" />
+                <div>
+                  <span className="text-sm font-medium">Include Lift / Elevator</span>
+                  <p className="text-xs text-muted-foreground">
+                    Lift will be positioned opposite to main entrance
+                  </p>
+                </div>
+              </div>
+              <Checkbox
+                checked={vasthuConfig.hasLift}
+                onCheckedChange={(checked) => 
+                  setVasthuConfig(prev => ({ ...prev, hasLift: !!checked }))
+                }
+              />
+            </div>
           </CardContent>
         </Card>
       )}
