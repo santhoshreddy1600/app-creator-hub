@@ -9,7 +9,8 @@ import { ChevronDown, ChevronUp, Home, Compass, Droplets } from "lucide-react";
 
 // Floor purpose options
 const FLOOR_PURPOSES = [
-  { value: "parking", label: "Parking / Garage" },
+  { value: "parking", label: "Parking Only (No Rooms)" },
+  { value: "residential", label: "Residential (Standard)" },
   { value: "single_room", label: "Single Room" },
   { value: "1bhk", label: "1 BHK Unit" },
   { value: "2bhk", label: "2 BHK Unit" },

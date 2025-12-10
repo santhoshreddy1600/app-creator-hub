@@ -313,8 +313,34 @@ serve(async (req) => {
 
       const roomsList = roomsWithDimensions.join(', ');
       const purposeLabel = floorConfig?.purpose ? purposeLabels[floorConfig.purpose] || '' : '';
+      const isParking = floorConfig?.purpose === 'parking';
 
-      return `Generate a professional 2D architectural floor plan image. Black and white technical drawing style, top-down view of ${bhk} BHK house ${floorName}${purposeLabel ? ` (${purposeLabel})` : ''}. Clean white background with black line work, thick black walls forming room boundaries. Each room clearly labeled with room name and dimensions. Rooms: ${roomsList}. Include furniture outlines inside rooms (beds, sofa, dining table, kitchen counter). Door openings with quarter-circle swing arcs, window symbols on exterior walls. Compass rose showing ${facing.toUpperCase()} facing entrance. Title: "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN - ${sqft} SQ FT"${distribution.hasStairsUp ? ', staircase marked with UP arrow' : ''}${distribution.hasStairsDown ? ', staircase marked with DN arrow' : ''}.${vasthuInstructions} Professional architectural blueprint style, ultra detailed, high resolution.`;
+      if (isParking) {
+        return `Generate a professional 2D architectural floor plan image for PARKING FLOOR. Black and white technical drawing, top-down view. Clean white background with black lines. Show: CAR PARKING SPACES with dimensions (each space 9ft x 18ft), DRIVEWAY with width labeled, RAMP if multi-story, SECURITY CABIN, structural PILLARS. All labels in ENGLISH with dimensions in FEET format (e.g., "PARKING SPACE 9ft x 18ft"). Title: "${floorName.toUpperCase()} - PARKING AREA". ${vasthuInstructions} Professional blueprint style, clear readable text.`;
+      }
+
+      return `Generate a CLEAR 2D architectural floor plan image. Black and white technical drawing, top-down view of ${bhk} BHK house ${floorName}${purposeLabel ? ` (${purposeLabel})` : ''}.
+
+CRITICAL REQUIREMENTS:
+1. ALL ROOM LABELS IN ENGLISH ONLY (e.g., "BEDROOM", "KITCHEN", "LIVING ROOM", "BATHROOM", "DINING", "BALCONY")
+2. SHOW DIMENSIONS IN FEET for each room (e.g., "BEDROOM 12ft x 10ft")
+3. Use LARGE, BOLD, READABLE text labels inside each room
+4. Clean white background with black line work
+
+ROOMS TO INCLUDE: ${roomsList}
+
+LAYOUT DETAILS:
+- Thick black walls forming room boundaries
+- Door openings with swing arcs
+- Window symbols on exterior walls
+- Furniture outlines (beds, sofa, dining table, kitchen counter)
+- Compass showing ${facing.toUpperCase()} entrance
+${distribution.hasStairsUp ? '- Staircase with UP arrow' : ''}${distribution.hasStairsDown ? '- Staircase with DN arrow' : ''}
+
+TITLE: "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN - ${sqft} SQ FT"
+${vasthuInstructions}
+
+Professional architectural blueprint style, ultra high resolution, all text clearly readable.`;
     };
 
     console.log(`Generating ${floors} floor plans with Gemini AI...`);
