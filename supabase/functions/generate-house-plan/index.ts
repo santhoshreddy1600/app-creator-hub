@@ -51,10 +51,10 @@ serve(async (req) => {
       );
     }
     
-    const apiKey = Deno.env.get("GEMINI_API_KEY");
+    const apiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "Gemini API key not configured", success: false }),
+        JSON.stringify({ error: "Lovable API key not configured", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -289,6 +289,8 @@ serve(async (req) => {
       
       // Build Vasthu placement instructions
       let vasthuInstructions = '';
+      const entrancePosition = vasthuConfig?.entrancePosition || facing;
+      
       if (vasthuConfig?.enabled) {
         const vasthuPlacements = floorConfig?.vasthuPlacements || [];
         if (vasthuPlacements.length > 0) {
@@ -305,6 +307,11 @@ serve(async (req) => {
           vasthuInstructions = ' Vasthu compliant layout: ' + vasthuPlacements.map((p: string) => placementDescriptions[p] || '').filter(Boolean).join(', ') + '.';
         }
         
+        // Add entrance position for ground floor
+        if (floorIndex === 0 && vasthuConfig.entrancePosition) {
+          vasthuInstructions += ` Main entrance positioned at ${vasthuConfig.entrancePosition.toUpperCase()} as per Vasthu.`;
+        }
+        
         // Add borewell for ground floor
         if (floorIndex === 0 && vasthuConfig.borewellDirection) {
           vasthuInstructions += ` Borewell location marked in ${vasthuConfig.borewellDirection.toUpperCase()}.`;
@@ -314,27 +321,34 @@ serve(async (req) => {
       const roomsList = roomsWithDimensions.join(', ');
       const purposeLabel = floorConfig?.purpose ? purposeLabels[floorConfig.purpose] || '' : '';
       const isParking = floorConfig?.purpose === 'parking';
+      const entranceDir = entrancePosition.toUpperCase();
 
       if (isParking) {
         return `Generate a professional 2D architectural floor plan image for PARKING FLOOR. Black and white technical drawing, top-down view. Clean white background with black lines. Show: CAR PARKING SPACES with dimensions (each space 9ft x 18ft), DRIVEWAY with width labeled, RAMP if multi-story, SECURITY CABIN, structural PILLARS. All labels in ENGLISH with dimensions in FEET format (e.g., "PARKING SPACE 9ft x 18ft"). Title: "${floorName.toUpperCase()} - PARKING AREA". ${vasthuInstructions} Professional blueprint style, clear readable text.`;
       }
 
+      // For ground floor, add entrance hall
+      const entranceSection = floorIndex === 0 
+        ? `\n- MAIN ENTRANCE with ENTRANCE HALL positioned at ${entranceDir} side\n- ENTRANCE HALL connecting to LIVING ROOM`
+        : '';
+
       return `Generate a CLEAR 2D architectural floor plan image. Black and white technical drawing, top-down view of ${bhk} BHK house ${floorName}${purposeLabel ? ` (${purposeLabel})` : ''}.
 
 CRITICAL REQUIREMENTS:
-1. ALL ROOM LABELS IN ENGLISH ONLY (e.g., "BEDROOM", "KITCHEN", "LIVING ROOM", "BATHROOM", "DINING", "BALCONY")
+1. ALL ROOM LABELS IN ENGLISH ONLY (e.g., "BEDROOM", "KITCHEN", "LIVING ROOM", "BATHROOM", "DINING", "BALCONY", "ENTRANCE HALL")
 2. SHOW DIMENSIONS IN FEET for each room (e.g., "BEDROOM 12ft x 10ft")
 3. Use LARGE, BOLD, READABLE text labels inside each room
 4. Clean white background with black line work
+${floorIndex === 0 ? `5. MAIN ENTRANCE must be clearly marked at ${entranceDir} side with ENTRANCE HALL` : ''}
 
-ROOMS TO INCLUDE: ${roomsList}
+ROOMS TO INCLUDE: ${roomsList}${floorIndex === 0 ? ', ENTRANCE HALL (8ft x 6ft)' : ''}
 
 LAYOUT DETAILS:
 - Thick black walls forming room boundaries
 - Door openings with swing arcs
 - Window symbols on exterior walls
-- Furniture outlines (beds, sofa, dining table, kitchen counter)
-- Compass showing ${facing.toUpperCase()} entrance
+- Furniture outlines (beds, sofa, dining table, kitchen counter)${entranceSection}
+- Compass showing ${entranceDir} facing entrance
 ${distribution.hasStairsUp ? '- Staircase with UP arrow' : ''}${distribution.hasStairsDown ? '- Staircase with DN arrow' : ''}
 
 TITLE: "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN - ${sqft} SQ FT"
@@ -343,7 +357,7 @@ ${vasthuInstructions}
 Professional architectural blueprint style, ultra high resolution, all text clearly readable.`;
     };
 
-    console.log(`Generating ${floors} floor plans with Gemini AI...`);
+    console.log(`Generating ${floors} floor plans with Lovable AI (Gemini Nano Banana)...`);
 
     const floorPlanImages: string[] = [];
     
@@ -352,25 +366,25 @@ Professional architectural blueprint style, ultra high resolution, all text clea
       console.log(`Generating ${floorNames[i]} plan...`);
       console.log(`Prompt: ${floorPrompt.substring(0, 300)}...`);
 
-      // Use Gemini API directly for image generation
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${apiKey}`, {
+      // Use Lovable AI Gateway with Gemini Nano Banana for image generation
+      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: {
+          "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          contents: [{
-            parts: [{ text: floorPrompt }]
-          }],
-          generationConfig: {
-            responseModalities: ["TEXT", "IMAGE"]
-          }
+          model: "google/gemini-2.5-flash-image-preview",
+          messages: [
+            { role: "user", content: floorPrompt }
+          ],
+          modalities: ["image", "text"]
         })
       });
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error(`Gemini error for ${floorNames[i]}:`, errorText);
+        console.error(`Lovable AI error for ${floorNames[i]}:`, errorText);
         
         if (response.status === 429) {
           return new Response(
@@ -379,6 +393,16 @@ Professional architectural blueprint style, ultra high resolution, all text clea
               success: false 
             }),
             { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        
+        if (response.status === 402) {
+          return new Response(
+            JSON.stringify({ 
+              error: "AI credits exhausted. Please contact support.", 
+              success: false 
+            }),
+            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
         
@@ -392,16 +416,16 @@ Professional architectural blueprint style, ultra high resolution, all text clea
       }
 
       const data = await response.json();
-      console.log(`Gemini response for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
+      console.log(`Lovable AI response for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
 
-      // Extract image from Gemini response
+      // Extract image from Lovable AI response (OpenAI-compatible format)
       let imageUrl = null;
-      const candidates = data.candidates || [];
-      for (const candidate of candidates) {
-        const parts = candidate.content?.parts || [];
-        for (const part of parts) {
-          if (part.inlineData?.data && part.inlineData?.mimeType) {
-            imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+      const choices = data.choices || [];
+      for (const choice of choices) {
+        const images = choice.message?.images || [];
+        for (const image of images) {
+          if (image.image_url?.url) {
+            imageUrl = image.image_url.url;
             break;
           }
         }
@@ -409,7 +433,7 @@ Professional architectural blueprint style, ultra high resolution, all text clea
       }
       
       if (!imageUrl) {
-        console.error(`No image from Gemini for ${floorNames[i]}:`, JSON.stringify(data));
+        console.error(`No image from Lovable AI for ${floorNames[i]}:`, JSON.stringify(data));
         return new Response(
           JSON.stringify({ 
             error: `No image generated for ${floorNames[i]}. The AI may not have produced an image.`, 
@@ -428,7 +452,7 @@ Professional architectural blueprint style, ultra high resolution, all text clea
       }
     }
 
-    console.log(`All ${floors} floor plans generated successfully with Gemini`);
+    console.log(`All ${floors} floor plans generated successfully with Lovable AI`);
 
     const { error: updateError } = await supabaseClient
       .from("architect_plans")
