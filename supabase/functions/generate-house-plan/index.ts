@@ -80,75 +80,122 @@ serve(async (req) => {
     // Define floor names
     const floorNames = ['Ground Floor', 'First Floor', 'Second Floor', 'Third Floor', 'Fourth Floor'];
     
-    // Calculate bedroom distribution across all floors
-    const calculateBedroomDistribution = (totalBhk: number, totalFloors: number) => {
+    // Smart BHK distribution that considers parking floors and even distribution
+    const calculateSmartBedroomDistribution = (totalBhk: number, totalFloors: number, floorConfigs: any[]) => {
       const distribution: number[] = [];
       
+      // Identify which floors are parking/non-residential
+      const parkingFloors: number[] = [];
+      const residentialFloors: number[] = [];
+      
+      for (let i = 0; i < totalFloors; i++) {
+        const purpose = floorConfigs[i]?.purpose || '';
+        if (purpose === 'parking' || purpose === 'terrace' || purpose === 'storage') {
+          parkingFloors.push(i);
+        } else {
+          residentialFloors.push(i);
+        }
+      }
+      
+      console.log(`Parking floors: ${parkingFloors}, Residential floors: ${residentialFloors}`);
+      
+      // If only 1 floor total
       if (totalFloors === 1) {
         distribution.push(totalBhk);
         return distribution;
       }
       
-      const groundFloorBedrooms = totalBhk >= 4 ? 1 : 0;
-      distribution.push(groundFloorBedrooms);
+      // Calculate how many bedrooms per residential floor
+      const numResidentialFloors = residentialFloors.length;
       
-      const remainingBedrooms = totalBhk - groundFloorBedrooms;
-      const upperFloors = totalFloors - 1;
-      const basePerFloor = Math.floor(remainingBedrooms / upperFloors);
-      const extraBedrooms = remainingBedrooms % upperFloors;
-      
-      for (let i = 0; i < upperFloors; i++) {
-        const bedroomsForFloor = basePerFloor + (i < extraBedrooms ? 1 : 0);
-        distribution.push(Math.max(1, bedroomsForFloor));
+      if (numResidentialFloors === 0) {
+        // All floors are parking/non-residential - shouldn't happen but handle it
+        for (let i = 0; i < totalFloors; i++) {
+          distribution.push(0);
+        }
+        return distribution;
       }
       
+      // Even distribution across residential floors
+      const basePerFloor = Math.floor(totalBhk / numResidentialFloors);
+      const extraBedrooms = totalBhk % numResidentialFloors;
+      
+      let residentialIndex = 0;
+      for (let i = 0; i < totalFloors; i++) {
+        if (parkingFloors.includes(i)) {
+          // Parking floor gets 0 bedrooms
+          distribution.push(0);
+        } else {
+          // Residential floor gets even share
+          const extraForThisFloor = residentialIndex < extraBedrooms ? 1 : 0;
+          const bedroomsForFloor = basePerFloor + extraForThisFloor;
+          distribution.push(Math.max(1, bedroomsForFloor)); // At least 1 bedroom per residential floor
+          residentialIndex++;
+        }
+      }
+      
+      console.log(`Smart BHK Distribution: ${totalBhk} BHK across ${totalFloors} floors = [${distribution.join(', ')}]`);
       return distribution;
     };
     
-    const bedroomDistribution = calculateBedroomDistribution(bhk, floors);
+    const bedroomDistribution = calculateSmartBedroomDistribution(bhk, floors, floorConfigurations);
     console.log(`BHK Distribution across ${floors} floors:`, bedroomDistribution);
 
-    const getRoomDistribution = (totalBhk: number, totalFloors: number, floorIndex: number) => {
+    const getRoomDistribution = (totalBhk: number, totalFloors: number, floorIndex: number, floorConfigs: any[]) => {
       const bedroomsForThisFloor = bedroomDistribution[floorIndex];
+      const floorPurpose = floorConfigs[floorIndex]?.purpose || '';
+      const isParking = floorPurpose === 'parking';
+      const isTerrace = floorPurpose === 'terrace';
+      const isStorage = floorPurpose === 'storage';
+      const isNonResidential = isParking || isTerrace || isStorage;
+      
+      // Find first residential floor for kitchen placement
+      const firstResidentialFloor = floorConfigs.findIndex((c: any, i: number) => {
+        const p = c?.purpose || '';
+        return p !== 'parking' && p !== 'terrace' && p !== 'storage';
+      });
       
       if (totalFloors === 1) {
         return {
           bedrooms: totalBhk,
-          hasKitchen: true,
-          hasLivingRoom: true,
-          hasDiningArea: true,
+          hasKitchen: !isNonResidential,
+          hasLivingRoom: !isNonResidential,
+          hasDiningArea: !isNonResidential,
           hasStairsUp: false,
           hasStairsDown: false,
-          bathrooms: Math.ceil(totalBhk / 2) + 1
+          bathrooms: isNonResidential ? 0 : Math.ceil(totalBhk / 2) + 1
         };
       }
       
-      if (floorIndex === 0) {
+      // Kitchen goes on first residential floor
+      const hasKitchen = floorIndex === firstResidentialFloor && !isNonResidential;
+      
+      if (isNonResidential) {
         return {
-          bedrooms: bedroomsForThisFloor,
-          hasKitchen: true,
-          hasLivingRoom: true,
-          hasDiningArea: true,
-          hasStairsUp: true,
-          hasStairsDown: false,
-          bathrooms: bedroomsForThisFloor > 0 ? 2 : 1
+          bedrooms: 0,
+          hasKitchen: false,
+          hasLivingRoom: false,
+          hasDiningArea: false,
+          hasStairsUp: floorIndex < totalFloors - 1,
+          hasStairsDown: floorIndex > 0,
+          bathrooms: isParking ? 0 : 1
         };
       }
       
       return {
         bedrooms: bedroomsForThisFloor,
-        hasKitchen: false,
-        hasLivingRoom: floorIndex === 1,
-        hasDiningArea: false,
+        hasKitchen: hasKitchen,
+        hasLivingRoom: floorIndex === firstResidentialFloor || bedroomsForThisFloor >= 2,
+        hasDiningArea: hasKitchen,
         hasStairsUp: floorIndex < totalFloors - 1,
-        hasStairsDown: true,
+        hasStairsDown: floorIndex > 0,
         bathrooms: Math.max(1, Math.ceil(bedroomsForThisFloor / 2))
       };
     };
 
     const generateFloorPrompt = (floorIndex: number, totalFloors: number) => {
       const floorName = floorNames[floorIndex];
-      const distribution = getRoomDistribution(bhk, totalFloors, floorIndex);
+      const distribution = getRoomDistribution(bhk, totalFloors, floorIndex, floorConfigurations);
       
       // Get floor-specific configuration if available
       const floorConfig = floorConfigurations[floorIndex] || null;
