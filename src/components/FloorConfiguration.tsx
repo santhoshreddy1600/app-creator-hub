@@ -9,8 +9,8 @@ import { ChevronDown, ChevronUp, Home, Compass, Droplets } from "lucide-react";
 
 // Floor purpose options
 const FLOOR_PURPOSES = [
-  { value: "parking", label: "Parking Only (No Rooms)" },
   { value: "residential", label: "Residential (Standard)" },
+  { value: "parking", label: "Parking Only (Optional)" },
   { value: "single_room", label: "Single Room" },
   { value: "1bhk", label: "1 BHK Unit" },
   { value: "2bhk", label: "2 BHK Unit" },
@@ -19,6 +19,18 @@ const FLOOR_PURPOSES = [
   { value: "commercial", label: "Commercial Space" },
   { value: "storage", label: "Storage / Utility" },
   { value: "terrace", label: "Terrace / Rooftop" },
+];
+
+// Entrance/Hall positions based on Vasthu
+const ENTRANCE_POSITIONS = [
+  { value: "north", label: "North Entrance" },
+  { value: "northeast", label: "Northeast Entrance (Best for Vasthu)" },
+  { value: "east", label: "East Entrance (Auspicious)" },
+  { value: "southeast", label: "Southeast Entrance" },
+  { value: "south", label: "South Entrance" },
+  { value: "southwest", label: "Southwest Entrance" },
+  { value: "west", label: "West Entrance" },
+  { value: "northwest", label: "Northwest Entrance" },
 ];
 
 // Advanced features options
@@ -67,6 +79,7 @@ export interface FloorConfig {
 export interface VasthuConfig {
   enabled: boolean;
   borewellDirection: string;
+  entrancePosition: string;
 }
 
 interface FloorConfigurationProps {
@@ -90,6 +103,7 @@ export const FloorConfiguration = ({ floors, onConfigChange }: FloorConfiguratio
   const [vasthuConfig, setVasthuConfig] = useState<VasthuConfig>({
     enabled: false,
     borewellDirection: "",
+    entrancePosition: "",
   });
   const [expandedFloors, setExpandedFloors] = useState<number[]>([0]);
 
@@ -191,6 +205,38 @@ export const FloorConfiguration = ({ floors, onConfigChange }: FloorConfiguratio
           )}
         </CardContent>
       </Card>
+
+      {/* Entrance Position (only shown when Vasthu is enabled) */}
+      {vasthuConfig.enabled && (
+        <Card className="bg-muted/30 border-primary/20">
+          <CardContent className="pt-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <Home className="h-4 w-4 text-primary" />
+              <Label className="text-sm font-medium">Main Entrance Position</Label>
+            </div>
+            <Select
+              value={vasthuConfig.entrancePosition}
+              onValueChange={(value) => 
+                setVasthuConfig(prev => ({ ...prev, entrancePosition: value }))
+              }
+            >
+              <SelectTrigger className="bg-background">
+                <SelectValue placeholder="Select entrance direction" />
+              </SelectTrigger>
+              <SelectContent>
+                {ENTRANCE_POSITIONS.map((pos) => (
+                  <SelectItem key={pos.value} value={pos.value}>
+                    {pos.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              North and East entrances are considered most auspicious in Vasthu
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Borewell Direction (only shown when Vasthu is enabled) */}
       {vasthuConfig.enabled && (
