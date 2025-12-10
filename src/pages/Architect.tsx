@@ -396,6 +396,7 @@ const Architect = () => {
               <div className="pt-4 border-t">
                 <FloorConfiguration 
                   floors={parseInt(floors)} 
+                  totalBhk={parseInt(bhk) || 0}
                   onConfigChange={handleFloorConfigChange}
                 />
               </div>
