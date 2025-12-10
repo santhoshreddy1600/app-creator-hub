@@ -559,58 +559,75 @@ export const FloorConfiguration = ({ floors, totalBhk, onConfigChange }: FloorCo
                     </div>
                   </div>
                 )}
-                {/* Advanced Features */}
-                <div className="space-y-2">
-                  <Label className="text-sm">Advanced Features (Optional)</Label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {ADVANCED_FEATURES.map((feature) => (
-                      <div
-                        key={feature.value}
-                        className="flex items-center space-x-2"
-                      >
-                        <Checkbox
-                          id={`floor-${index}-${feature.value}`}
-                          checked={floorConfigs[index]?.features.includes(feature.value) || false}
-                          onCheckedChange={() => toggleFeature(index, feature.value)}
-                        />
-                        <label
-                          htmlFor={`floor-${index}-${feature.value}`}
-                          className="text-xs cursor-pointer"
-                        >
-                          {feature.label}
-                        </label>
-                      </div>
-                    ))}
-                  </div>
-                </div>
 
-                {/* Vasthu Room Placements (only if Vasthu is enabled) */}
-                {vasthuConfig.enabled && (
-                  <div className="space-y-2 pt-2 border-t">
-                    <div className="flex items-center gap-2">
-                      <Compass className="h-3 w-3 text-primary" />
-                      <Label className="text-sm">Vasthu Room Placements</Label>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2">
-                      {VASTHU_ROOM_PLACEMENTS.map((placement) => (
-                        <div
-                          key={placement.value}
-                          className="flex items-center space-x-2"
-                        >
-                          <Checkbox
-                            id={`floor-${index}-vasthu-${placement.value}`}
-                            checked={floorConfigs[index]?.vasthuPlacements.includes(placement.value) || false}
-                            onCheckedChange={() => toggleVasthuPlacement(index, placement.value)}
-                          />
-                          <label
-                            htmlFor={`floor-${index}-vasthu-${placement.value}`}
-                            className="text-xs cursor-pointer"
+                {/* Only show these options for non-parking floors */}
+                {floorConfigs[index]?.purpose !== 'parking' && 
+                 floorConfigs[index]?.purpose !== 'terrace' && 
+                 floorConfigs[index]?.purpose !== 'storage' && (
+                  <>
+                    {/* Advanced Features */}
+                    <div className="space-y-2">
+                      <Label className="text-sm">Advanced Features (Optional)</Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {ADVANCED_FEATURES.map((feature) => (
+                          <div
+                            key={feature.value}
+                            className="flex items-center space-x-2"
                           >
-                            {placement.label}
-                          </label>
-                        </div>
-                      ))}
+                            <Checkbox
+                              id={`floor-${index}-${feature.value}`}
+                              checked={floorConfigs[index]?.features.includes(feature.value) || false}
+                              onCheckedChange={() => toggleFeature(index, feature.value)}
+                            />
+                            <label
+                              htmlFor={`floor-${index}-${feature.value}`}
+                              className="text-xs cursor-pointer"
+                            >
+                              {feature.label}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
                     </div>
+
+                    {/* Vasthu Room Placements (only if Vasthu is enabled) */}
+                    {vasthuConfig.enabled && (
+                      <div className="space-y-2 pt-2 border-t">
+                        <div className="flex items-center gap-2">
+                          <Compass className="h-3 w-3 text-primary" />
+                          <Label className="text-sm">Vasthu Room Placements</Label>
+                        </div>
+                        <div className="grid grid-cols-1 gap-2">
+                          {VASTHU_ROOM_PLACEMENTS.map((placement) => (
+                            <div
+                              key={placement.value}
+                              className="flex items-center space-x-2"
+                            >
+                              <Checkbox
+                                id={`floor-${index}-vasthu-${placement.value}`}
+                                checked={floorConfigs[index]?.vasthuPlacements.includes(placement.value) || false}
+                                onCheckedChange={() => toggleVasthuPlacement(index, placement.value)}
+                              />
+                              <label
+                                htmlFor={`floor-${index}-vasthu-${placement.value}`}
+                                className="text-xs cursor-pointer"
+                              >
+                                {placement.label}
+                              </label>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* Show message for parking/terrace floors */}
+                {(floorConfigs[index]?.purpose === 'parking' || 
+                  floorConfigs[index]?.purpose === 'terrace' || 
+                  floorConfigs[index]?.purpose === 'storage') && (
+                  <div className="text-sm text-muted-foreground bg-muted/50 rounded-lg px-3 py-2">
+                    No additional options for {floorConfigs[index]?.purpose} floor
                   </div>
                 )}
               </CardContent>

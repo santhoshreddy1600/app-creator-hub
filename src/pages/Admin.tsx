@@ -554,79 +554,57 @@ const Admin = () => {
         </div>
 
 
-        {/* All Users Management */}
+        {/* All Users Management - Compact */}
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Users className="h-5 w-5" />
-                  <CardTitle>All Users</CardTitle>
+              <div className="flex items-center gap-3">
+                <Users className="h-5 w-5" />
+                <div>
+                  <CardTitle className="text-base">All Users ({allUsers.length})</CardTitle>
                 </div>
-                <CardDescription>
-                  View and export all registered users
-                </CardDescription>
               </div>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
+                  size="sm"
                   onClick={handleExportUsers}
                   disabled={loadingUsers || allUsers.length === 0}
                 >
-                  <Download className="h-4 w-4 mr-2" />
-                  Download Excel
+                  <Download className="h-4 w-4 mr-1" />
+                  Excel
                 </Button>
                 <Button
+                  size="sm"
                   onClick={handleAutoGenerateUsers}
                   disabled={loadingUsers || allUsers.length === 0}
                 >
-                  <Download className="h-4 w-4 mr-2" />
-                  Save to Cloud
+                  <Download className="h-4 w-4 mr-1" />
+                  Cloud
                 </Button>
               </div>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-0">
             {loadingUsers ? (
-              <p className="text-center text-muted-foreground py-8">Loading users...</p>
+              <p className="text-center text-muted-foreground py-4 text-sm">Loading...</p>
             ) : allUsers.length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">No users registered yet</p>
+              <p className="text-center text-muted-foreground py-4 text-sm">No users yet</p>
             ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-12">S.No</TableHead>
-                      <TableHead>Avatar</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Phone</TableHead>
-                      <TableHead>Joined</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {allUsers.map((user, index) => (
-                      <TableRow key={user.id}>
-                        <TableCell className="font-medium text-muted-foreground">
-                          {index + 1}
-                        </TableCell>
-                        <TableCell>
-                          <Avatar className="h-10 w-10">
-                            <AvatarFallback className="bg-primary text-primary-foreground">
-                              {user.full_name?.charAt(0).toUpperCase() || "U"}
-                            </AvatarFallback>
-                          </Avatar>
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {user.full_name || "N/A"}
-                        </TableCell>
-                        <TableCell>{user.phone}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {new Date(user.created_at).toLocaleDateString()}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+              <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                {allUsers.slice(0, 20).map((user) => (
+                  <div key={user.id} className="flex items-center gap-2 bg-muted/50 rounded-full px-3 py-1">
+                    <Avatar className="h-6 w-6">
+                      <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                        {user.full_name?.charAt(0).toUpperCase() || "U"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs font-medium">{user.full_name || user.phone}</span>
+                  </div>
+                ))}
+                {allUsers.length > 20 && (
+                  <Badge variant="secondary" className="text-xs">+{allUsers.length - 20} more</Badge>
+                )}
               </div>
             )}
           </CardContent>
@@ -707,104 +685,72 @@ const Admin = () => {
           </CardContent>
         </Card>
 
-        {/* Agents Management */}
+        {/* Agents Management - Compact */}
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Users className="h-5 w-5" />
-                  <CardTitle>All Agents</CardTitle>
+              <div className="flex items-center gap-3">
+                <Users className="h-5 w-5" />
+                <div>
+                  <CardTitle className="text-base">All Agents ({agents.length})</CardTitle>
                 </div>
-                <CardDescription>
-                  View and export agent information. To chat with agents, visit the{" "}
-                  <Button
-                    variant="link"
-                    className="h-auto p-0 text-primary"
-                    onClick={() => navigate("/admin-chats")}
-                  >
-                    Admin Chats page
-                  </Button>
-                </CardDescription>
               </div>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
+                  size="sm"
                   onClick={handleExportAgents}
                   disabled={loadingAgents || agents.length === 0}
                 >
-                  <Download className="h-4 w-4 mr-2" />
-                  Download Excel
+                  <Download className="h-4 w-4 mr-1" />
+                  Excel
                 </Button>
                 <Button
+                  size="sm"
                   onClick={handleAutoGenerateAgents}
                   disabled={loadingAgents || agents.length === 0}
                 >
-                  <Download className="h-4 w-4 mr-2" />
-                  Save to Cloud
+                  <Download className="h-4 w-4 mr-1" />
+                  Cloud
                 </Button>
                 <Button
                   variant="outline"
+                  size="sm"
                   onClick={() => navigate("/admin-chats")}
                 >
-                  <MessageCircle className="h-4 w-4 mr-2" />
-                  Open Chats
+                  <MessageCircle className="h-4 w-4" />
                 </Button>
               </div>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-0">
             {loadingAgents ? (
-              <p className="text-center text-muted-foreground py-8">Loading agents...</p>
+              <p className="text-center text-muted-foreground py-4 text-sm">Loading...</p>
             ) : agents.length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">No agents registered yet</p>
+              <p className="text-center text-muted-foreground py-4 text-sm">No agents yet</p>
             ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-12">S.No</TableHead>
-                      <TableHead>Agent</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Phone</TableHead>
-                      <TableHead>Joined</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {agents.map((agent, index) => (
-                      <TableRow key={agent.id}>
-                        <TableCell className="font-medium text-muted-foreground">
-                          {index + 1}
-                        </TableCell>
-                        <TableCell>
-                          <Avatar className="h-10 w-10">
-                            <AvatarFallback className="bg-primary text-primary-foreground">
-                              {agent.full_name?.charAt(0).toUpperCase() || "A"}
-                            </AvatarFallback>
-                          </Avatar>
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {agent.full_name || "N/A"}
-                        </TableCell>
-                        <TableCell>{agent.phone}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {formatDistanceToNow(new Date(agent.created_at), { addSuffix: true })}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDeleteAgent(agent.id)}
-                            className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+              <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                {agents.slice(0, 20).map((agent) => (
+                  <div key={agent.id} className="flex items-center gap-2 bg-blue-50 dark:bg-blue-900/20 rounded-full px-3 py-1 group">
+                    <Avatar className="h-6 w-6">
+                      <AvatarFallback className="bg-blue-600 text-white text-xs">
+                        {agent.full_name?.charAt(0).toUpperCase() || "A"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs font-medium">{agent.full_name || agent.phone}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={() => handleDeleteAgent(agent.id)}
+                    >
+                      <Trash2 className="h-3 w-3 text-destructive" />
+                    </Button>
+                  </div>
+                ))}
+                {agents.length > 20 && (
+                  <Badge variant="secondary" className="text-xs">+{agents.length - 20} more</Badge>
+                )}
               </div>
             )}
           </CardContent>
