@@ -290,6 +290,20 @@ serve(async (req) => {
       // Build Vasthu placement instructions
       let vasthuInstructions = '';
       const entrancePosition = vasthuConfig?.entrancePosition || facing;
+      const secondaryEntrance = vasthuConfig?.secondaryEntrance || '';
+      const hasLift = vasthuConfig?.hasLift || false;
+      
+      // Calculate lift position (opposite to main entrance)
+      const getOppositeDirection = (dir: string): string => {
+        const opposites: Record<string, string> = {
+          'north': 'south', 'south': 'north',
+          'east': 'west', 'west': 'east',
+          'northeast': 'southwest', 'southwest': 'northeast',
+          'northwest': 'southeast', 'southeast': 'northwest'
+        };
+        return opposites[dir.toLowerCase()] || 'south';
+      };
+      const liftPosition = getOppositeDirection(entrancePosition);
       
       if (vasthuConfig?.enabled) {
         const vasthuPlacements = floorConfig?.vasthuPlacements || [];
@@ -312,10 +326,21 @@ serve(async (req) => {
           vasthuInstructions += ` Main entrance positioned at ${vasthuConfig.entrancePosition.toUpperCase()} as per Vasthu.`;
         }
         
+        // Add secondary entrance for ground floor
+        if (floorIndex === 0 && secondaryEntrance && secondaryEntrance !== 'none') {
+          vasthuInstructions += ` Secondary entrance at ${secondaryEntrance.toUpperCase()} side.`;
+        }
+        
         // Add borewell for ground floor
         if (floorIndex === 0 && vasthuConfig.borewellDirection) {
           vasthuInstructions += ` Borewell location marked in ${vasthuConfig.borewellDirection.toUpperCase()}.`;
         }
+      }
+      
+      // Add lift instructions for multi-floor buildings
+      let liftInstructions = '';
+      if (hasLift && totalFloors > 1) {
+        liftInstructions = ` LIFT/ELEVATOR positioned at ${liftPosition.toUpperCase()} side (opposite to main entrance). Show LIFT with dimensions 6ft x 6ft.`;
       }
 
       const roomsList = roomsWithDimensions.join(', ');
@@ -324,13 +349,17 @@ serve(async (req) => {
       const entranceDir = entrancePosition.toUpperCase();
 
       if (isParking) {
-        return `Generate a professional 2D architectural floor plan image for PARKING FLOOR. Black and white technical drawing, top-down view. Clean white background with black lines. Show: CAR PARKING SPACES with dimensions (each space 9ft x 18ft), DRIVEWAY with width labeled, RAMP if multi-story, SECURITY CABIN, structural PILLARS. All labels in ENGLISH with dimensions in FEET format (e.g., "PARKING SPACE 9ft x 18ft"). Title: "${floorName.toUpperCase()} - PARKING AREA". ${vasthuInstructions} Professional blueprint style, clear readable text.`;
+        return `Generate a professional 2D architectural floor plan image for PARKING FLOOR. Black and white technical drawing, top-down view. Clean white background with black lines. Show: CAR PARKING SPACES with dimensions (each space 9ft x 18ft), DRIVEWAY with width labeled, RAMP if multi-story, SECURITY CABIN, structural PILLARS${hasLift && totalFloors > 1 ? `, LIFT at ${liftPosition.toUpperCase()} side (6ft x 6ft)` : ''}. All labels in ENGLISH with dimensions in FEET format (e.g., "PARKING SPACE 9ft x 18ft"). Title: "${floorName.toUpperCase()} - PARKING AREA". ${vasthuInstructions} Professional blueprint style, clear readable text.`;
       }
 
-      // For ground floor, add entrance hall
-      const entranceSection = floorIndex === 0 
-        ? `\n- MAIN ENTRANCE with ENTRANCE HALL positioned at ${entranceDir} side\n- ENTRANCE HALL connecting to LIVING ROOM`
-        : '';
+      // For ground floor, add entrance hall with optional secondary entrance
+      let entranceSection = '';
+      if (floorIndex === 0) {
+        entranceSection = `\n- GRAND MAIN ENTRANCE with decorative ENTRANCE HALL positioned at ${entranceDir} side with beautiful entrance design\n- ENTRANCE HALL (10ft x 8ft) connecting to LIVING ROOM`;
+        if (secondaryEntrance && secondaryEntrance !== 'none') {
+          entranceSection += `\n- SECONDARY ENTRANCE (service entry) at ${secondaryEntrance.toUpperCase()} side`;
+        }
+      }
 
       return `Generate a CLEAR 2D architectural floor plan image. Black and white technical drawing, top-down view of ${bhk} BHK house ${floorName}${purposeLabel ? ` (${purposeLabel})` : ''}.
 
@@ -339,9 +368,10 @@ CRITICAL REQUIREMENTS:
 2. SHOW DIMENSIONS IN FEET for each room (e.g., "BEDROOM 12ft x 10ft")
 3. Use LARGE, BOLD, READABLE text labels inside each room
 4. Clean white background with black line work
-${floorIndex === 0 ? `5. MAIN ENTRANCE must be clearly marked at ${entranceDir} side with ENTRANCE HALL` : ''}
+${floorIndex === 0 ? `5. GRAND MAIN ENTRANCE must be clearly marked at ${entranceDir} side with beautiful ENTRANCE HALL design` : ''}
+${hasLift && totalFloors > 1 ? `6. LIFT/ELEVATOR (6ft x 6ft) at ${liftPosition.toUpperCase()} side (opposite to main entrance)` : ''}
 
-ROOMS TO INCLUDE: ${roomsList}${floorIndex === 0 ? ', ENTRANCE HALL (8ft x 6ft)' : ''}
+ROOMS TO INCLUDE: ${roomsList}${floorIndex === 0 ? ', ENTRANCE HALL (10ft x 8ft)' : ''}${hasLift && totalFloors > 1 ? ', LIFT (6ft x 6ft)' : ''}
 
 LAYOUT DETAILS:
 - Thick black walls forming room boundaries
@@ -350,9 +380,10 @@ LAYOUT DETAILS:
 - Furniture outlines (beds, sofa, dining table, kitchen counter)${entranceSection}
 - Compass showing ${entranceDir} facing entrance
 ${distribution.hasStairsUp ? '- Staircase with UP arrow' : ''}${distribution.hasStairsDown ? '- Staircase with DN arrow' : ''}
+${hasLift && totalFloors > 1 ? `- LIFT positioned at ${liftPosition.toUpperCase()} with elevator symbol` : ''}
 
 TITLE: "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN - ${sqft} SQ FT"
-${vasthuInstructions}
+${vasthuInstructions}${liftInstructions}
 
 Professional architectural blueprint style, ultra high resolution, all text clearly readable.`;
     };

@@ -35,7 +35,7 @@ const Architect = () => {
   const [progressStatus, setProgressStatus] = useState<"idle" | "waiting_approval" | "generating" | "completed">("idle");
   const [progressMessage, setProgressMessage] = useState("");
   const [floorConfigs, setFloorConfigs] = useState<FloorConfig[]>([]);
-  const [vasthuConfig, setVasthuConfig] = useState<VasthuConfig>({ enabled: false, borewellDirection: "", entrancePosition: "" });
+  const [vasthuConfig, setVasthuConfig] = useState<VasthuConfig>({ enabled: false, borewellDirection: "", entrancePosition: "", secondaryEntrance: "", hasLift: false });
 
   const handleFloorConfigChange = (configs: FloorConfig[], vasthu: VasthuConfig) => {
     setFloorConfigs(configs);
@@ -54,7 +54,7 @@ const Architect = () => {
     setProgressStatus("idle");
     setProgressMessage("");
     setFloorConfigs([]);
-    setVasthuConfig({ enabled: false, borewellDirection: "", entrancePosition: "" });
+    setVasthuConfig({ enabled: false, borewellDirection: "", entrancePosition: "", secondaryEntrance: "", hasLift: false });
   };
 
   // Auto-calculate sqft from width and length
