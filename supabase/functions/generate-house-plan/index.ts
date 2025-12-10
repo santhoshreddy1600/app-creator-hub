@@ -80,7 +80,7 @@ serve(async (req) => {
     // Define floor names
     const floorNames = ['Ground Floor', 'First Floor', 'Second Floor', 'Third Floor', 'Fourth Floor'];
     
-    // Smart BHK distribution that considers parking floors and even distribution
+    // Smart BHK distribution that considers parking floors, overrides, and even distribution
     const calculateSmartBedroomDistribution = (totalBhk: number, totalFloors: number, floorConfigs: any[]) => {
       const distribution: number[] = [];
       
@@ -101,36 +101,48 @@ serve(async (req) => {
       
       // If only 1 floor total
       if (totalFloors === 1) {
-        distribution.push(totalBhk);
+        const override = floorConfigs[0]?.bhkOverride;
+        distribution.push(override !== null && override !== undefined && override > 0 ? override : totalBhk);
         return distribution;
       }
       
-      // Calculate how many bedrooms per residential floor
-      const numResidentialFloors = residentialFloors.length;
-      
-      if (numResidentialFloors === 0) {
-        // All floors are parking/non-residential - shouldn't happen but handle it
-        for (let i = 0; i < totalFloors; i++) {
-          distribution.push(0);
+      // Calculate overrides first
+      let totalOverrides = 0;
+      const hasOverride: boolean[] = [];
+      for (let i = 0; i < totalFloors; i++) {
+        const override = floorConfigs[i]?.bhkOverride;
+        if (override !== null && override !== undefined && override > 0) {
+          hasOverride.push(true);
+          totalOverrides += override;
+        } else {
+          hasOverride.push(false);
         }
-        return distribution;
       }
       
-      // Even distribution across residential floors
-      const basePerFloor = Math.floor(totalBhk / numResidentialFloors);
-      const extraBedrooms = totalBhk % numResidentialFloors;
+      console.log(`Total overrides: ${totalOverrides}, Has overrides: ${hasOverride}`);
       
-      let residentialIndex = 0;
+      // Remaining BHK to distribute automatically
+      const remainingBhk = Math.max(0, totalBhk - totalOverrides);
+      const floorsWithoutOverride = residentialFloors.filter(floorIdx => !hasOverride[floorIdx] && !parkingFloors.includes(floorIdx));
+      
+      const numAutoFloors = floorsWithoutOverride.length;
+      const basePerFloor = numAutoFloors > 0 ? Math.floor(remainingBhk / numAutoFloors) : 0;
+      const extraBedrooms = numAutoFloors > 0 ? remainingBhk % numAutoFloors : 0;
+      
+      let autoDistributedIndex = 0;
       for (let i = 0; i < totalFloors; i++) {
         if (parkingFloors.includes(i)) {
           // Parking floor gets 0 bedrooms
           distribution.push(0);
+        } else if (hasOverride[i]) {
+          // Use the manual override
+          distribution.push(floorConfigs[i].bhkOverride);
         } else {
-          // Residential floor gets even share
-          const extraForThisFloor = residentialIndex < extraBedrooms ? 1 : 0;
+          // Auto distribute remaining
+          const extraForThisFloor = autoDistributedIndex < extraBedrooms ? 1 : 0;
           const bedroomsForFloor = basePerFloor + extraForThisFloor;
-          distribution.push(Math.max(1, bedroomsForFloor)); // At least 1 bedroom per residential floor
-          residentialIndex++;
+          distribution.push(Math.max(0, bedroomsForFloor));
+          autoDistributedIndex++;
         }
       }
       

@@ -5,7 +5,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ChevronDown, ChevronUp, Home, Compass, Droplets, ArrowUpDown, DoorOpen } from "lucide-react";
+import { ChevronDown, ChevronUp, Home, Compass, Droplets, ArrowUpDown, DoorOpen, BedDouble, Info } from "lucide-react";
+import { Input } from "@/components/ui/input";
 
 // Floor purpose options
 const FLOOR_PURPOSES = [
@@ -74,6 +75,7 @@ export interface FloorConfig {
   purpose: string;
   features: string[];
   vasthuPlacements: string[];
+  bhkOverride?: number | null;
 }
 
 export interface VasthuConfig {
@@ -86,6 +88,7 @@ export interface VasthuConfig {
 
 interface FloorConfigurationProps {
   floors: number;
+  totalBhk: number;
   onConfigChange: (configs: FloorConfig[], vasthuConfig: VasthuConfig) => void;
 }
 
@@ -100,7 +103,7 @@ const getOrdinal = (n: number): string => {
   return ordinals[n] || `${n}th`;
 };
 
-export const FloorConfiguration = ({ floors, onConfigChange }: FloorConfigurationProps) => {
+export const FloorConfiguration = ({ floors, totalBhk, onConfigChange }: FloorConfigurationProps) => {
   const [floorConfigs, setFloorConfigs] = useState<FloorConfig[]>([]);
   const [vasthuConfig, setVasthuConfig] = useState<VasthuConfig>({
     enabled: false,
@@ -122,6 +125,7 @@ export const FloorConfiguration = ({ floors, onConfigChange }: FloorConfiguratio
           purpose: i === 0 ? "" : "",
           features: [],
           vasthuPlacements: [],
+          bhkOverride: null,
         });
       }
     }
@@ -134,6 +138,86 @@ export const FloorConfiguration = ({ floors, onConfigChange }: FloorConfiguratio
       onConfigChange(floorConfigs, vasthuConfig);
     }
   }, [floorConfigs, vasthuConfig]);
+
+  // Calculate smart BHK distribution
+  const calculateBhkDistribution = () => {
+    if (totalBhk <= 0 || floors <= 0) return [];
+    
+    const distribution: { floor: string; bhk: number; isOverride: boolean; isParking: boolean }[] = [];
+    
+    // Identify parking/non-residential floors
+    const parkingFloors: number[] = [];
+    const residentialFloors: number[] = [];
+    
+    for (let i = 0; i < floors; i++) {
+      const purpose = floorConfigs[i]?.purpose || '';
+      if (purpose === 'parking' || purpose === 'terrace' || purpose === 'storage') {
+        parkingFloors.push(i);
+      } else {
+        residentialFloors.push(i);
+      }
+    }
+    
+    // Calculate overrides first
+    let totalOverrides = 0;
+    const hasOverrides: boolean[] = [];
+    for (let i = 0; i < floors; i++) {
+      const override = floorConfigs[i]?.bhkOverride;
+      if (override !== null && override !== undefined && override > 0) {
+        hasOverrides.push(true);
+        totalOverrides += override;
+      } else {
+        hasOverrides.push(false);
+      }
+    }
+    
+    // Remaining BHK to distribute
+    const remainingBhk = Math.max(0, totalBhk - totalOverrides);
+    const floorsWithoutOverride = residentialFloors.filter((_, idx) => {
+      const floorIdx = residentialFloors[idx];
+      return !hasOverrides[floorIdx];
+    });
+    
+    const basePerFloor = floorsWithoutOverride.length > 0 ? Math.floor(remainingBhk / floorsWithoutOverride.length) : 0;
+    const extraBedrooms = floorsWithoutOverride.length > 0 ? remainingBhk % floorsWithoutOverride.length : 0;
+    
+    let autoDistributedIndex = 0;
+    for (let i = 0; i < floors; i++) {
+      const isParking = parkingFloors.includes(i);
+      const override = floorConfigs[i]?.bhkOverride;
+      
+      if (isParking) {
+        distribution.push({
+          floor: getFloorName(i, floors),
+          bhk: 0,
+          isOverride: false,
+          isParking: true,
+        });
+      } else if (override !== null && override !== undefined && override > 0) {
+        distribution.push({
+          floor: getFloorName(i, floors),
+          bhk: override,
+          isOverride: true,
+          isParking: false,
+        });
+      } else {
+        const extraForThisFloor = autoDistributedIndex < extraBedrooms ? 1 : 0;
+        const bhkForFloor = floorsWithoutOverride.length > 0 ? basePerFloor + extraForThisFloor : 0;
+        distribution.push({
+          floor: getFloorName(i, floors),
+          bhk: Math.max(0, bhkForFloor),
+          isOverride: false,
+          isParking: false,
+        });
+        autoDistributedIndex++;
+      }
+    }
+    
+    return distribution;
+  };
+
+  const bhkDistribution = calculateBhkDistribution();
+  const totalDistributed = bhkDistribution.reduce((sum, d) => sum + d.bhk, 0);
 
   const updateFloorConfig = (index: number, updates: Partial<FloorConfig>) => {
     setFloorConfigs(prev => {
@@ -186,6 +270,60 @@ export const FloorConfiguration = ({ floors, onConfigChange }: FloorConfiguratio
         <Home className="h-4 w-4 text-primary" />
         <span>Floor-by-Floor Configuration</span>
       </div>
+
+      {/* BHK Distribution Preview */}
+      {totalBhk > 0 && floors > 0 && (
+        <Card className="bg-gradient-to-r from-primary/5 to-accent/5 border-primary/30">
+          <CardContent className="pt-4">
+            <div className="flex items-center gap-2 mb-3">
+              <BedDouble className="h-4 w-4 text-primary" />
+              <span className="text-sm font-medium">BHK Distribution Preview</span>
+              <Badge variant="outline" className="ml-auto text-xs">
+                {totalDistributed}/{totalBhk} BHK
+              </Badge>
+            </div>
+            <div className="grid gap-2">
+              {bhkDistribution.map((dist, idx) => (
+                <div 
+                  key={idx} 
+                  className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm ${
+                    dist.isParking 
+                      ? 'bg-muted/50 text-muted-foreground' 
+                      : dist.isOverride 
+                        ? 'bg-accent/20 border border-accent/30' 
+                        : 'bg-background border border-border/50'
+                  }`}
+                >
+                  <span className="font-medium">{dist.floor}</span>
+                  <div className="flex items-center gap-2">
+                    {dist.isParking ? (
+                      <Badge variant="secondary" className="text-xs">Parking</Badge>
+                    ) : (
+                      <>
+                        <span className="text-primary font-bold">{dist.bhk} BHK</span>
+                        {dist.isOverride && (
+                          <Badge variant="outline" className="text-xs text-accent-foreground">Custom</Badge>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {totalDistributed !== totalBhk && (
+              <div className="flex items-center gap-2 mt-3 text-xs text-amber-600 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 rounded-lg">
+                <Info className="h-3 w-3" />
+                <span>
+                  {totalDistributed > totalBhk 
+                    ? `Overallocated by ${totalDistributed - totalBhk} bedroom(s). Adjust manual overrides.`
+                    : `${totalBhk - totalDistributed} bedroom(s) not allocated. Add more floors or adjust configuration.`
+                  }
+                </span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Vasthu Enable Toggle */}
       <Card className="bg-muted/30 border-primary/20">
@@ -393,6 +531,34 @@ export const FloorConfiguration = ({ floors, onConfigChange }: FloorConfiguratio
                   </Select>
                 </div>
 
+                {/* BHK Override (only for residential floors) */}
+                {floorConfigs[index]?.purpose !== 'parking' && 
+                 floorConfigs[index]?.purpose !== 'terrace' && 
+                 floorConfigs[index]?.purpose !== 'storage' && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <BedDouble className="h-4 w-4 text-primary" />
+                      <Label className="text-sm">BHK Override (Optional)</Label>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Input
+                        type="number"
+                        min="0"
+                        max="10"
+                        placeholder="Auto"
+                        value={floorConfigs[index]?.bhkOverride ?? ""}
+                        onChange={(e) => {
+                          const value = e.target.value === "" ? null : parseInt(e.target.value);
+                          updateFloorConfig(index, { bhkOverride: value });
+                        }}
+                        className="w-24 bg-background"
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        Leave empty for automatic distribution
+                      </span>
+                    </div>
+                  </div>
+                )}
                 {/* Advanced Features */}
                 <div className="space-y-2">
                   <Label className="text-sm">Advanced Features (Optional)</Label>
