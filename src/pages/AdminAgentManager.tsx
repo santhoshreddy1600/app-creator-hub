@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDistanceToNow } from "date-fns";
+import { GoogleMapsLocationPicker } from "@/components/GoogleMapsLocationPicker";
 
 type SitePost = {
   id: string;
@@ -508,14 +509,12 @@ const AdminAgentManager = () => {
                     required
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 md:col-span-2">
                   <Label htmlFor="postLocation">Location</Label>
-                  <Input
-                    id="postLocation"
-                    placeholder="e.g., Hyderabad, Telangana"
+                  <GoogleMapsLocationPicker
                     value={postLocation}
-                    onChange={(e) => setPostLocation(e.target.value)}
-                    required
+                    onChange={(location) => setPostLocation(location)}
+                    placeholder="Search for location..."
                   />
                 </div>
               </div>
