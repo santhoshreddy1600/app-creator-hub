@@ -6,9 +6,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ArrowLeft, Check, X, MessageCircle, Users, Trash2, Download, Briefcase } from "lucide-react";
+import { ArrowLeft, Check, X, MessageCircle, Users, Trash2, Download, Briefcase, Search, MapPin } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import * as XLSX from "xlsx";
@@ -64,6 +64,40 @@ const Admin = () => {
   const [allProperties, setAllProperties] = useState<any[]>([]);
   const [loadingProperties, setLoadingProperties] = useState(false);
   
+  // Search filters
+  const [userSearch, setUserSearch] = useState("");
+  const [agentSearch, setAgentSearch] = useState("");
+  const [propertySearch, setPropertySearch] = useState("");
+
+  // Filtered lists
+  const filteredUsers = useMemo(() => {
+    if (!userSearch.trim()) return allUsers;
+    const search = userSearch.toLowerCase();
+    return allUsers.filter(user => 
+      user.full_name?.toLowerCase().includes(search) ||
+      user.phone?.toLowerCase().includes(search)
+    );
+  }, [allUsers, userSearch]);
+
+  const filteredAgents = useMemo(() => {
+    if (!agentSearch.trim()) return agents;
+    const search = agentSearch.toLowerCase();
+    return agents.filter(agent => 
+      agent.full_name?.toLowerCase().includes(search) ||
+      agent.phone?.toLowerCase().includes(search)
+    );
+  }, [agents, agentSearch]);
+
+  const filteredProperties = useMemo(() => {
+    if (!propertySearch.trim()) return allProperties;
+    const search = propertySearch.toLowerCase();
+    return allProperties.filter(property => 
+      property.location?.toLowerCase().includes(search) ||
+      property.title?.toLowerCase().includes(search) ||
+      property.profiles?.full_name?.toLowerCase().includes(search) ||
+      property.profiles?.phone?.toLowerCase().includes(search)
+    );
+  }, [allProperties, propertySearch]);
 
   useEffect(() => {
     const checkAdminAccess = async () => {
@@ -557,7 +591,7 @@ const Admin = () => {
         {/* All Users Management - Compact */}
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-3">
                 <Users className="h-5 w-5" />
                 <div>
@@ -584,15 +618,27 @@ const Admin = () => {
                 </Button>
               </div>
             </div>
+            {/* Search */}
+            <div className="relative mt-3">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name or phone..."
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                className="pl-9 h-9"
+              />
+            </div>
           </CardHeader>
           <CardContent className="pt-0">
             {loadingUsers ? (
               <p className="text-center text-muted-foreground py-4 text-sm">Loading...</p>
-            ) : allUsers.length === 0 ? (
-              <p className="text-center text-muted-foreground py-4 text-sm">No users yet</p>
+            ) : filteredUsers.length === 0 ? (
+              <p className="text-center text-muted-foreground py-4 text-sm">
+                {userSearch ? "No users match your search" : "No users yet"}
+              </p>
             ) : (
-              <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-                {allUsers.slice(0, 20).map((user) => (
+              <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
+                {filteredUsers.slice(0, 30).map((user) => (
                   <div key={user.id} className="flex items-center gap-2 bg-muted/50 rounded-full px-3 py-1">
                     <Avatar className="h-6 w-6">
                       <AvatarFallback className="bg-primary text-primary-foreground text-xs">
@@ -602,8 +648,8 @@ const Admin = () => {
                     <span className="text-xs font-medium">{user.full_name || user.phone}</span>
                   </div>
                 ))}
-                {allUsers.length > 20 && (
-                  <Badge variant="secondary" className="text-xs">+{allUsers.length - 20} more</Badge>
+                {filteredUsers.length > 30 && (
+                  <Badge variant="secondary" className="text-xs">+{filteredUsers.length - 30} more</Badge>
                 )}
               </div>
             )}
@@ -613,19 +659,34 @@ const Admin = () => {
         {/* All Properties Management */}
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              <CardTitle>All Properties</CardTitle>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-5 w-5" />
+                <CardTitle>All Properties</CardTitle>
+              </div>
+              <Badge variant="outline">{filteredProperties.length} of {allProperties.length}</Badge>
             </div>
             <CardDescription>
-              View and manage all properties posted by users
+              Search by location/address to find properties in specific areas
             </CardDescription>
+            {/* Location Search */}
+            <div className="relative mt-3">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by location, address, title, or owner..."
+                value={propertySearch}
+                onChange={(e) => setPropertySearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
           </CardHeader>
           <CardContent>
             {loadingProperties ? (
               <p className="text-center text-muted-foreground py-8">Loading properties...</p>
-            ) : allProperties.length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">No properties posted yet</p>
+            ) : filteredProperties.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">
+                {propertySearch ? "No properties match your location search" : "No properties posted yet"}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
@@ -642,7 +703,7 @@ const Admin = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {allProperties.map((property, index) => (
+                    {filteredProperties.map((property, index) => (
                       <TableRow key={property.id}>
                         <TableCell className="font-medium text-muted-foreground">
                           {index + 1}
@@ -656,7 +717,12 @@ const Admin = () => {
                             <p className="text-xs text-muted-foreground">{property.profiles?.phone}</p>
                           </div>
                         </TableCell>
-                        <TableCell className="max-w-xs truncate">{property.location}</TableCell>
+                        <TableCell className="max-w-xs">
+                          <div className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                            <span className="truncate">{property.location}</span>
+                          </div>
+                        </TableCell>
                         <TableCell className="font-medium">₹{property.price.toLocaleString()}</TableCell>
                         <TableCell>
                           <Badge variant="outline">{property.bhk} BHK</Badge>
@@ -724,13 +790,25 @@ const Admin = () => {
             </div>
           </CardHeader>
           <CardContent className="pt-0">
+            {/* Search */}
+            <div className="relative mb-3">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name or phone..."
+                value={agentSearch}
+                onChange={(e) => setAgentSearch(e.target.value)}
+                className="pl-9 h-9"
+              />
+            </div>
             {loadingAgents ? (
               <p className="text-center text-muted-foreground py-4 text-sm">Loading...</p>
-            ) : agents.length === 0 ? (
-              <p className="text-center text-muted-foreground py-4 text-sm">No agents yet</p>
+            ) : filteredAgents.length === 0 ? (
+              <p className="text-center text-muted-foreground py-4 text-sm">
+                {agentSearch ? "No agents match your search" : "No agents yet"}
+              </p>
             ) : (
-              <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-                {agents.slice(0, 20).map((agent) => (
+              <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
+                {filteredAgents.slice(0, 30).map((agent) => (
                   <div key={agent.id} className="flex items-center gap-2 bg-blue-50 dark:bg-blue-900/20 rounded-full px-3 py-1 group">
                     <Avatar className="h-6 w-6">
                       <AvatarFallback className="bg-blue-600 text-white text-xs">
@@ -748,8 +826,8 @@ const Admin = () => {
                     </Button>
                   </div>
                 ))}
-                {agents.length > 20 && (
-                  <Badge variant="secondary" className="text-xs">+{agents.length - 20} more</Badge>
+                {filteredAgents.length > 30 && (
+                  <Badge variant="secondary" className="text-xs">+{filteredAgents.length - 30} more</Badge>
                 )}
               </div>
             )}
