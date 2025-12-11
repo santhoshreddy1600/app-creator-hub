@@ -97,6 +97,15 @@ const PropertyDetail = () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user || !property) return;
 
+    // Prevent chatting with yourself
+    if (user.id === property.seller_id) {
+      toast({
+        title: "Cannot chat",
+        description: "You cannot chat on your own property listing",
+      });
+      return;
+    }
+
     try {
       // Check if chat already exists
       const { data: existingChat } = await supabase
