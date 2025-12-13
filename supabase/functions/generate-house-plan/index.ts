@@ -551,8 +551,8 @@ Professional blueprint style. Generate the floor plan image now.`;
       console.log(`Generating ${floorNames[i]} plan...`);
       console.log(`Prompt: ${floorPrompt.substring(0, 300)}...`);
 
-      // Use Gemini API directly for image generation
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${geminiApiKey}`;
+      // Use Gemini 2.5 Flash for image generation
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-0520:generateContent?key=${geminiApiKey}`;
       
       const response = await fetch(geminiUrl, {
         method: "POST",
