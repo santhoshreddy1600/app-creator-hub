@@ -346,7 +346,7 @@ serve(async (req) => {
         }
       }
       
-      // Build Vasthu placement instructions
+      // Build Vasthu placement instructions - ALWAYS apply Vasthu principles automatically
       let vasthuInstructions = '';
       const entrancePosition = vasthuConfig?.entrancePosition || facing;
       const secondaryEntrance = vasthuConfig?.secondaryEntrance || '';
@@ -364,6 +364,82 @@ serve(async (req) => {
       };
       const liftPosition = getOppositeDirection(entrancePosition);
       
+      // Auto-generate Vasthu-compliant room placements based on facing direction
+      const getAutoVasthuPlacements = (facingDir: string): string => {
+        const facingLower = facingDir.toLowerCase();
+        
+        // Core Vasthu principles that apply to all directions
+        const corePrinciples = [
+          'Kitchen MUST be in SOUTHEAST corner (Agni/Fire direction)',
+          'Master Bedroom in SOUTHWEST corner (stability and prosperity)',
+          'Pooja/Prayer room in NORTHEAST corner (Ishaan/divine corner)',
+          'Living room in NORTH or EAST side (positive energy flow)',
+          'Dining area in WEST side near kitchen',
+          'Bathrooms in NORTHWEST corner (Vayu/Wind direction)',
+          'Staircase in SOUTH or WEST (never in center or northeast)',
+          'Store room in SOUTHWEST or SOUTH',
+          'Study/Home office in EAST or NORTH (wisdom and clarity)',
+          'Water elements (tank/borewell) in NORTHEAST'
+        ];
+        
+        // Direction-specific recommendations
+        const directionSpecific: Record<string, string[]> = {
+          'north': [
+            'Main entrance in NORTH brings prosperity and wealth',
+            'Keep NORTH side open with more windows for positive energy',
+            'Heavy furniture should be in SOUTH and WEST'
+          ],
+          'south': [
+            'South-facing needs Vasthu corrections - add more plants in NORTH',
+            'Keep heavy items in SOUTH for stability',
+            'Main entrance should have threshold and auspicious symbols'
+          ],
+          'east': [
+            'EAST facing is most auspicious - sunrise energy entry',
+            'Keep EAST side open with large windows',
+            'Morning sunlight should reach living areas'
+          ],
+          'west': [
+            'WEST facing good for business/commercial',
+            'Evening sun energy - suitable for dining and relaxation areas',
+            'Add plants in NORTH and EAST corners'
+          ],
+          'northeast': [
+            'NORTHEAST (Ishaan) is most sacred direction',
+            'Keep this corner light and open - ideal for pooja',
+            'Never place toilets or heavy storage in NORTHEAST'
+          ],
+          'northwest': [
+            'NORTHWEST for guest bedroom and movement',
+            'Air element zone - good ventilation needed',
+            'Avoid heavy storage in NORTHWEST'
+          ],
+          'southeast': [
+            'SOUTHEAST is fire zone - kitchen ideal here',
+            'Electrical appliances work well in SOUTHEAST',
+            'Keep fire-related activities in this zone'
+          ],
+          'southwest': [
+            'SOUTHWEST for master bedroom (owner prosperity)',
+            'Heaviest construction in SOUTHWEST corner',
+            'Store valuables and important documents here'
+          ]
+        };
+        
+        let placements = '\n\nVASTHU SHASTRA COMPLIANT LAYOUT:\n';
+        placements += corePrinciples.map(p => `• ${p}`).join('\n');
+        
+        const specificRules = directionSpecific[facingLower] || directionSpecific['east'];
+        placements += '\n\nDIRECTION-SPECIFIC (' + facingDir.toUpperCase() + ' FACING):\n';
+        placements += specificRules.map(p => `• ${p}`).join('\n');
+        
+        return placements;
+      };
+      
+      // Always apply Vasthu principles (auto-integrate)
+      vasthuInstructions = getAutoVasthuPlacements(facing);
+      
+      // Add user-specified Vasthu placements if provided
       if (vasthuConfig?.enabled) {
         const vasthuPlacements = floorConfig?.vasthuPlacements || [];
         if (vasthuPlacements.length > 0) {
@@ -377,7 +453,7 @@ serve(async (req) => {
             'bathroom_northwest': 'Bathroom in northwest corner',
             'stairs_south': 'Staircase in south/southwest'
           };
-          vasthuInstructions = ' Vasthu compliant layout: ' + vasthuPlacements.map((p: string) => placementDescriptions[p] || '').filter(Boolean).join(', ') + '.';
+          vasthuInstructions += '\n\nUSER SPECIFIED VASTHU PREFERENCES: ' + vasthuPlacements.map((p: string) => placementDescriptions[p] || '').filter(Boolean).join(', ') + '.';
         }
         
         // Add entrance position for ground floor
