@@ -484,7 +484,19 @@ serve(async (req) => {
       const entranceDir = entrancePosition.toUpperCase();
 
       if (isParking) {
-        return `Generate a professional 2D architectural floor plan image for PARKING FLOOR. Black and white technical drawing, top-down view. Clean white background with black lines. Show: CAR PARKING SPACES with dimensions (each space 9ft x 18ft), DRIVEWAY with width labeled, RAMP if multi-story, SECURITY CABIN, structural PILLARS${hasLift && totalFloors > 1 ? `, LIFT at ${liftPosition.toUpperCase()} side (6ft x 6ft)` : ''}. All labels in ENGLISH with dimensions in FEET format (e.g., "PARKING SPACE 9ft x 18ft"). Title: "${floorName.toUpperCase()} - PARKING AREA". ${vasthuInstructions} Professional blueprint style, clear readable text.`;
+        // Parking floor - simple prompt WITHOUT Vasthu instructions (not applicable to parking)
+        return `Create a 2D architectural floor plan image of a PARKING AREA. Black and white technical drawing, top-down view with clean white background and black lines.
+
+INCLUDE THESE ELEMENTS:
+- 4-6 CAR PARKING SPACES labeled "PARKING" (each 9ft x 18ft)
+- DRIVEWAY (15ft wide) 
+- SECURITY CABIN (6ft x 6ft)
+- Structural PILLARS
+${hasLift && totalFloors > 1 ? `- LIFT at ${liftPosition.toUpperCase()} corner (6ft x 6ft)` : ''}
+${totalFloors > 1 ? '- STAIRCASE with UP arrow' : ''}
+
+All labels in ENGLISH. Dimensions in FEET. Title at top: "${floorName.toUpperCase()} - PARKING".
+Professional blueprint style drawing. Generate the image now.`;
       }
 
       // For ground floor, add entrance hall with optional secondary entrance
@@ -496,31 +508,26 @@ serve(async (req) => {
         }
       }
 
-      return `Generate a CLEAR 2D architectural floor plan image. Black and white technical drawing, top-down view of ${bhk} BHK house ${floorName}${purposeLabel ? ` (${purposeLabel})` : ''}.
+      // Residential floor - include Vasthu instructions
+      return `Create a 2D architectural floor plan image of a ${distribution.bedrooms} bedroom residential floor. Black and white technical drawing, top-down view with clean white background and black lines.
 
-CRITICAL REQUIREMENTS:
-1. ALL ROOM LABELS IN ENGLISH ONLY (e.g., "BEDROOM", "KITCHEN", "LIVING ROOM", "BATHROOM", "DINING", "BALCONY", "ENTRANCE HALL")
-2. SHOW DIMENSIONS IN FEET for each room (e.g., "BEDROOM 12ft x 10ft")
-3. Use LARGE, BOLD, READABLE text labels inside each room
-4. Clean white background with black line work
-${floorIndex === 0 ? `5. GRAND MAIN ENTRANCE must be clearly marked at ${entranceDir} side with beautiful ENTRANCE HALL design` : ''}
-${hasLift && totalFloors > 1 ? `6. LIFT/ELEVATOR (6ft x 6ft) at ${liftPosition.toUpperCase()} side (opposite to main entrance)` : ''}
+ROOMS TO DRAW WITH LABELS AND DIMENSIONS:
+${roomsList.split(', ').map(r => `- ${r}`).join('\n')}
+${floorIndex === 0 ? `- ENTRANCE HALL (10ft x 8ft) at ${entranceDir} side` : ''}
+${hasLift && totalFloors > 1 ? `- LIFT (6ft x 6ft) at ${liftPosition.toUpperCase()}` : ''}
+${distribution.hasStairsUp ? '- STAIRCASE with UP arrow' : ''}
+${distribution.hasStairsDown ? '- STAIRCASE with DOWN arrow' : ''}
 
-ROOMS TO INCLUDE: ${roomsList}${floorIndex === 0 ? ', ENTRANCE HALL (10ft x 8ft)' : ''}${hasLift && totalFloors > 1 ? ', LIFT (6ft x 6ft)' : ''}
+LAYOUT RULES:
+- All room labels in ENGLISH with dimensions in FEET
+- Thick black walls, door swings, window symbols
+- Furniture outlines inside rooms
+${floorIndex === 0 ? `- Main entrance at ${entranceDir} side with ENTRANCE HALL` : ''}
+${vasthuInstructions}
 
-LAYOUT DETAILS:
-- Thick black walls forming room boundaries
-- Door openings with swing arcs
-- Window symbols on exterior walls
-- Furniture outlines (beds, sofa, dining table, kitchen counter)${entranceSection}
-- Compass showing ${entranceDir} facing entrance
-${distribution.hasStairsUp ? '- Staircase with UP arrow' : ''}${distribution.hasStairsDown ? '- Staircase with DN arrow' : ''}
-${hasLift && totalFloors > 1 ? `- LIFT positioned at ${liftPosition.toUpperCase()} with elevator symbol` : ''}
+TITLE: "${floorName.toUpperCase()} - ${sqft} SQ FT"
 
-TITLE: "${floors === 1 ? 'SINGLE' : floorName.toUpperCase()} FLOOR PLAN - ${sqft} SQ FT"
-${vasthuInstructions}${liftInstructions}
-
-Professional architectural blueprint style, ultra high resolution, all text clearly readable.`;
+Professional blueprint style. Generate the floor plan image now.`;
     };
 
     console.log(`Generating ${floors} floor plans with Lovable AI (Gemini Nano Banana)...`);
