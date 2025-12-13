@@ -507,9 +507,9 @@ Professional blueprint style drawing. Generate the image now.`;
       // For ground floor, add entrance hall with optional secondary entrance
       let entranceSection = '';
       if (floorIndex === 0) {
-        entranceSection = `\n- GRAND MAIN ENTRANCE with decorative ENTRANCE HALL positioned at ${entranceDir} side with beautiful entrance design\n- ENTRANCE HALL (10ft x 8ft) connecting to LIVING ROOM`;
+        entranceSection = `\n- MAIN ENTRANCE DOOR labeled "ENTRANCE" with arrow pointing inward at ${entranceDir} side\n- ENTRANCE HALL (10x8 ft) labeled "ENTRANCE HALL (10x8)" connecting to LIVING ROOM`;
         if (secondaryEntrance && secondaryEntrance !== 'none') {
-          entranceSection += `\n- SECONDARY ENTRANCE (service entry) at ${secondaryEntrance.toUpperCase()} side`;
+          entranceSection += `\n- SECONDARY ENTRANCE labeled "SERVICE ENTRY" at ${secondaryEntrance.toUpperCase()} side`;
         }
       }
 
@@ -521,25 +521,30 @@ Professional blueprint style drawing. Generate the image now.`;
       
       return `Create a 2D architectural floor plan image of a ${distribution.bedrooms} bedroom residential floor. Black and white technical drawing, top-down view with clean white background and black lines.
 
-ROOMS TO DRAW WITH LABELS AND DIMENSIONS:
+CRITICAL REQUIREMENTS:
+1. ALL ROOM NAMES MUST BE IN ENGLISH ONLY (e.g., "BEDROOM", "KITCHEN", "LIVING ROOM", "BATHROOM", "DINING")
+2. EVERY ROOM MUST SHOW DIMENSIONS CLEARLY like "BEDROOM 1 (12x10 ft)" or "KITCHEN (8x6 ft)"
+3. ${floorIndex === 0 ? `MAIN ENTRANCE must be labeled "ENTRANCE" with an arrow showing entry direction at ${entranceDir} side` : 'Show STAIRCASE with directional arrows'}
+
+ROOMS TO DRAW (Label each with English name and size in feet):
 ${roomsList.split(', ').map(r => `- ${r}`).join('\n')}
-${floorIndex === 0 ? `- ENTRANCE connected to LIVING ROOM at ${entranceDir} side` : ''}
-${hasLift && totalFloors > 1 ? `- LIFT (6ft x 6ft) at ${liftPosition.toUpperCase()}` : ''}
-${distribution.hasStairsUp ? '- STAIRCASE with UP arrow' : ''}
-${distribution.hasStairsDown ? '- STAIRCASE with DOWN arrow' : ''}
+${floorIndex === 0 ? `- ENTRANCE (main door) at ${entranceDir} side - label it "MAIN ENTRANCE" with arrow` : ''}
+${hasLift && totalFloors > 1 ? `- LIFT (6x6 ft) at ${liftPosition.toUpperCase()}` : ''}
+${distribution.hasStairsUp ? '- STAIRCASE labeled "STAIRS UP" with UP arrow' : ''}
+${distribution.hasStairsDown ? '- STAIRCASE labeled "STAIRS DOWN" with DOWN arrow' : ''}
 
 IMPORTANT: ${kitchenNote}
 
 LAYOUT RULES:
-- All room labels in ENGLISH with dimensions in FEET
-- Thick black walls, door swings, window symbols
-- Furniture outlines inside rooms
-${floorIndex === 0 ? `- MAIN ENTRANCE DOOR at ${entranceDir} side opens directly into LIVING ROOM - they must be connected` : ''}
+- Write ALL labels in ENGLISH with CLEAR DIMENSIONS (e.g., "MASTER BEDROOM (12x10 ft)")
+- Use thick black walls, show door swings, window symbols
+- Add furniture outlines inside rooms
+${floorIndex === 0 ? `- MAIN ENTRANCE DOOR at ${entranceDir} side labeled "ENTRANCE" opens into LIVING ROOM` : ''}
 ${vasthuInstructions}
 
-TITLE: "${floorName.toUpperCase()} - ${sqftPerFloor} SQ FT (Total: ${totalSqft} SQ FT)"
+TITLE: "${floorName.toUpperCase()} - ${sqftPerFloor} SQ FT"
 
-Professional blueprint style. Generate the floor plan image now.`;
+Professional blueprint style with English labels and clear dimensions. Generate the floor plan image now.`;
     };
 
     console.log(`Generating ${floors} floor plans with Lovable AI (Gemini Nano Banana)...`);
