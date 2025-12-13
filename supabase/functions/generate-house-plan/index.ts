@@ -56,10 +56,10 @@ serve(async (req) => {
       );
     }
     
-    const apiKey = Deno.env.get("LOVABLE_API_KEY");
-    if (!apiKey) {
+    const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
+    if (!geminiApiKey) {
       return new Response(
-        JSON.stringify({ error: "Lovable API key not configured", success: false }),
+        JSON.stringify({ error: "Gemini API key not configured", success: false }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -551,25 +551,31 @@ Professional blueprint style. Generate the floor plan image now.`;
       console.log(`Generating ${floorNames[i]} plan...`);
       console.log(`Prompt: ${floorPrompt.substring(0, 300)}...`);
 
-      // Use Lovable AI Gateway with Gemini Nano Banana for image generation
-      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      // Use Gemini API directly for image generation
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${geminiApiKey}`;
+      
+      const response = await fetch(geminiUrl, {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: "google/gemini-3-pro-image-preview",
-          messages: [
-            { role: "user", content: floorPrompt }
+          contents: [
+            {
+              parts: [
+                { text: floorPrompt }
+              ]
+            }
           ],
-          modalities: ["image", "text"]
+          generationConfig: {
+            responseModalities: ["TEXT", "IMAGE"]
+          }
         })
       });
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error(`Lovable AI error for ${floorNames[i]}:`, errorText);
+        console.error(`Gemini API error for ${floorNames[i]}:`, errorText);
         
         if (response.status === 429) {
           return new Response(
@@ -578,16 +584,6 @@ Professional blueprint style. Generate the floor plan image now.`;
               success: false 
             }),
             { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-        
-        if (response.status === 402) {
-          return new Response(
-            JSON.stringify({ 
-              error: "AI credits exhausted. Please contact support.", 
-              success: false 
-            }),
-            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
         
@@ -601,16 +597,17 @@ Professional blueprint style. Generate the floor plan image now.`;
       }
 
       const data = await response.json();
-      console.log(`Lovable AI response for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
+      console.log(`Gemini API response for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
 
-      // Extract image from Lovable AI response (OpenAI-compatible format)
+      // Extract image from Gemini API response
       let imageUrl = null;
-      const choices = data.choices || [];
-      for (const choice of choices) {
-        const images = choice.message?.images || [];
-        for (const image of images) {
-          if (image.image_url?.url) {
-            imageUrl = image.image_url.url;
+      const candidates = data.candidates || [];
+      for (const candidate of candidates) {
+        const parts = candidate.content?.parts || [];
+        for (const part of parts) {
+          if (part.inlineData?.mimeType?.startsWith('image/') && part.inlineData?.data) {
+            // Convert base64 to data URL
+            imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
             break;
           }
         }
@@ -618,7 +615,7 @@ Professional blueprint style. Generate the floor plan image now.`;
       }
       
       if (!imageUrl) {
-        console.error(`No image from Lovable AI for ${floorNames[i]}:`, JSON.stringify(data));
+        console.error(`No image from Gemini API for ${floorNames[i]}:`, JSON.stringify(data));
         return new Response(
           JSON.stringify({ 
             error: `No image generated for ${floorNames[i]}. The AI may not have produced an image.`, 
@@ -637,7 +634,7 @@ Professional blueprint style. Generate the floor plan image now.`;
       }
     }
 
-    console.log(`All ${floors} floor plans generated successfully with Lovable AI`);
+    console.log(`All ${floors} floor plans generated successfully with Gemini API`);
 
     const { error: updateError } = await supabaseClient
       .from("architect_plans")
