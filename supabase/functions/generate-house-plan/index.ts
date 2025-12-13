@@ -513,7 +513,7 @@ Professional blueprint style drawing. Generate the image now.`;
 
 ROOMS TO DRAW WITH LABELS AND DIMENSIONS:
 ${roomsList.split(', ').map(r => `- ${r}`).join('\n')}
-${floorIndex === 0 ? `- ENTRANCE HALL (10ft x 8ft) at ${entranceDir} side` : ''}
+${floorIndex === 0 ? `- ENTRANCE connected to LIVING ROOM at ${entranceDir} side` : ''}
 ${hasLift && totalFloors > 1 ? `- LIFT (6ft x 6ft) at ${liftPosition.toUpperCase()}` : ''}
 ${distribution.hasStairsUp ? '- STAIRCASE with UP arrow' : ''}
 ${distribution.hasStairsDown ? '- STAIRCASE with DOWN arrow' : ''}
@@ -522,7 +522,7 @@ LAYOUT RULES:
 - All room labels in ENGLISH with dimensions in FEET
 - Thick black walls, door swings, window symbols
 - Furniture outlines inside rooms
-${floorIndex === 0 ? `- Main entrance at ${entranceDir} side with ENTRANCE HALL` : ''}
+${floorIndex === 0 ? `- MAIN ENTRANCE DOOR at ${entranceDir} side opens directly into LIVING ROOM - they must be connected` : ''}
 ${vasthuInstructions}
 
 TITLE: "${floorName.toUpperCase()} - ${sqft} SQ FT"
