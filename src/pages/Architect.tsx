@@ -142,12 +142,14 @@ const Architect = () => {
     }
 
     // Validate minimum square footage based on BHK
+    // Total sqft = per-floor sqft × number of floors
+    const totalSqft = parseInt(sqft) * parseInt(floors);
     const minSqft = parseInt(bhk) * 300; // Minimum ~300 sq ft per bedroom
-    if (parseInt(sqft) < minSqft) {
+    if (totalSqft < minSqft) {
       toast({
         variant: "destructive",
         title: "Invalid dimensions",
-        description: `A ${bhk} BHK house requires at least ${minSqft} square feet`,
+        description: `A ${bhk} BHK house requires at least ${minSqft} sq ft total. Your total: ${totalSqft} sq ft (${sqft} × ${floors} floors)`,
       });
       return;
     }
