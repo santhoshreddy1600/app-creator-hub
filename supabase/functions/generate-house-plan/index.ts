@@ -12,7 +12,7 @@ serve(async (req) => {
   }
 
   try {
-    const { planId, sqft, bhk, facing, width, length, floors } = await req.json();
+    const { planId, sqft: inputSqft, bhk, facing, width, length, floors } = await req.json();
     
     // Validate inputs
     if (!planId || typeof planId !== 'string') {
@@ -22,12 +22,17 @@ serve(async (req) => {
       );
     }
 
-    if (!sqft || typeof sqft !== 'number' || sqft < 100 || sqft > 10000) {
+    if (!inputSqft || typeof inputSqft !== 'number' || inputSqft < 100 || inputSqft > 10000) {
       return new Response(
         JSON.stringify({ error: "Square feet must be between 100 and 10,000", success: false }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+    
+    // Calculate per-floor sqft - user enters per floor sqft, total is sqft * floors
+    const sqftPerFloor = inputSqft;
+    const totalSqft = inputSqft * floors;
+    console.log(`Input sqft: ${inputSqft}, Floors: ${floors}, Per floor sqft: ${sqftPerFloor}, Total sqft: ${totalSqft}`);
 
     if (!bhk || typeof bhk !== 'number' || bhk < 1 || bhk > 10) {
       return new Response(
@@ -212,8 +217,8 @@ serve(async (req) => {
       // Get floor-specific configuration if available
       const floorConfig = floorConfigurations[floorIndex] || null;
       
-      const plotWidth = width || Math.round(Math.sqrt(sqft * 1.2));
-      const plotLength = length || Math.round(sqft / plotWidth);
+      const plotWidth = width || Math.round(Math.sqrt(sqftPerFloor * 1.2));
+      const plotLength = length || Math.round(sqftPerFloor / plotWidth);
       
       // Calculate realistic room dimensions based on plot size
       const masterW = Math.round(plotWidth * 0.35);
@@ -509,6 +514,11 @@ Professional blueprint style drawing. Generate the image now.`;
       }
 
       // Residential floor - include Vasthu instructions
+      // IMPORTANT: Kitchen is ONLY on the first residential floor - NOT repeated on each floor
+      const kitchenNote = distribution.hasKitchen 
+        ? '- Kitchen is on THIS floor (only one kitchen for entire house)' 
+        : '- NO KITCHEN on this floor (kitchen is only on ground floor)';
+      
       return `Create a 2D architectural floor plan image of a ${distribution.bedrooms} bedroom residential floor. Black and white technical drawing, top-down view with clean white background and black lines.
 
 ROOMS TO DRAW WITH LABELS AND DIMENSIONS:
@@ -518,6 +528,8 @@ ${hasLift && totalFloors > 1 ? `- LIFT (6ft x 6ft) at ${liftPosition.toUpperCase
 ${distribution.hasStairsUp ? '- STAIRCASE with UP arrow' : ''}
 ${distribution.hasStairsDown ? '- STAIRCASE with DOWN arrow' : ''}
 
+IMPORTANT: ${kitchenNote}
+
 LAYOUT RULES:
 - All room labels in ENGLISH with dimensions in FEET
 - Thick black walls, door swings, window symbols
@@ -525,7 +537,7 @@ LAYOUT RULES:
 ${floorIndex === 0 ? `- MAIN ENTRANCE DOOR at ${entranceDir} side opens directly into LIVING ROOM - they must be connected` : ''}
 ${vasthuInstructions}
 
-TITLE: "${floorName.toUpperCase()} - ${sqft} SQ FT"
+TITLE: "${floorName.toUpperCase()} - ${sqftPerFloor} SQ FT (Total: ${totalSqft} SQ FT)"
 
 Professional blueprint style. Generate the floor plan image now.`;
     };
