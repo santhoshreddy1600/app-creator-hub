@@ -164,12 +164,12 @@ const Admin = () => {
 
       if (error) throw error;
       
-      // Split plans into two categories
-      const withUtr = (data || []).filter(plan => plan.payment_status === "processing" && plan.utr_number);
-      const withoutUtr = (data || []).filter(plan => plan.payment_status === "pending" && !plan.utr_number);
+      // Split plans into two categories - processing requests and pending ones
+      const processing = (data || []).filter(plan => plan.payment_status === "processing");
+      const pending = (data || []).filter(plan => plan.payment_status === "pending");
       
-      setPlansWithUtr(withUtr);
-      setPlansWithoutUtr(withoutUtr);
+      setPlansWithUtr(processing);
+      setPlansWithoutUtr(pending);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -420,15 +420,22 @@ const Admin = () => {
 
       if (error) throw error;
 
-      toast({
-        title: "Plan approved",
-        description: "Generating floor plan... This may take a moment.",
-      });
-
-      // Trigger plan generation
+      // Find the plan to determine type
       const plan = [...plansWithUtr, ...plansWithoutUtr].find(p => p.id === planId);
+      
       if (plan) {
-        const { data, error: genError } = await supabase.functions.invoke("generate-house-plan", {
+        // Check if it's a video request or floor plan
+        const isVideoRequest = plan.plan_type === "video";
+        const functionName = isVideoRequest ? "generate-home-video" : "generate-house-plan";
+        
+        toast({
+          title: "Request approved",
+          description: isVideoRequest 
+            ? "Generating home video... This may take several minutes." 
+            : "Generating floor plan... This may take a moment.",
+        });
+
+        const { data, error: genError } = await supabase.functions.invoke(functionName, {
           body: {
             planId: plan.id,
             sqft: plan.sqft,
@@ -441,11 +448,13 @@ const Admin = () => {
         });
 
         if (genError) {
-          let errorMessage = "Failed to generate floor plan. Please try again.";
+          let errorMessage = isVideoRequest 
+            ? "Failed to generate home video. Please try again." 
+            : "Failed to generate floor plan. Please try again.";
           
           // Handle specific error types
           if (genError.message?.includes("payment") || genError.message?.includes("credits")) {
-            errorMessage = "AI service requires additional credits. Please add credits to your Lovable workspace to continue generating floor plans. Visit Settings → Workspace → Usage.";
+            errorMessage = "AI service requires additional credits. Please add credits to your Lovable workspace to continue. Visit Settings → Workspace → Usage.";
           } else if (genError.message?.includes("fetch failed")) {
             errorMessage = "Network error. Please check your connection and try again.";
           } else if (genError.message?.includes("timeout")) {
@@ -470,7 +479,7 @@ const Admin = () => {
           
           // Handle payment/credit errors from response
           if (data.errorType === "payment_required" || errorMessage.includes("credits")) {
-            errorMessage = "AI service requires additional credits. Please add credits to your Lovable workspace to continue generating floor plans. Visit Settings → Workspace → Usage.";
+            errorMessage = "AI service requires additional credits. Please add credits to your Lovable workspace. Visit Settings → Workspace → Usage.";
           }
           
           toast({
@@ -482,7 +491,7 @@ const Admin = () => {
         } else {
           toast({
             title: "Success!",
-            description: "Floor plan generated successfully",
+            description: isVideoRequest ? "Home video generated successfully" : "Floor plan generated successfully",
           });
         }
       }
@@ -575,13 +584,13 @@ const Admin = () => {
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardDescription>UTRs Submitted</CardDescription>
+              <CardDescription>Pending Requests</CardDescription>
               <CardTitle className="text-3xl text-green-600">{plansWithUtr.length}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardDescription>Awaiting UTR</CardDescription>
+              <CardDescription>New Submissions</CardDescription>
               <CardTitle className="text-3xl text-orange-600">{plansWithoutUtr.length}</CardTitle>
             </CardHeader>
           </Card>
