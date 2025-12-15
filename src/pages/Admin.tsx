@@ -164,12 +164,12 @@ const Admin = () => {
 
       if (error) throw error;
       
-      // Split plans into two categories - processing requests and pending ones
-      const processing = (data || []).filter(plan => plan.payment_status === "processing");
-      const pending = (data || []).filter(plan => plan.payment_status === "pending");
+      // Split plans into two categories - with UTR (submitted) and without UTR (pending)
+      const withUtr = (data || []).filter(plan => plan.utr_number && plan.payment_status === "processing");
+      const withoutUtr = (data || []).filter(plan => !plan.utr_number || plan.payment_status === "pending");
       
-      setPlansWithUtr(processing);
-      setPlansWithoutUtr(pending);
+      setPlansWithUtr(withUtr);
+      setPlansWithoutUtr(withoutUtr);
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -584,13 +584,13 @@ const Admin = () => {
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardDescription>Pending Requests</CardDescription>
+              <CardDescription>UTRs Submitted</CardDescription>
               <CardTitle className="text-3xl text-green-600">{plansWithUtr.length}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardDescription>New Submissions</CardDescription>
+              <CardDescription>Awaiting UTR</CardDescription>
               <CardTitle className="text-3xl text-orange-600">{plansWithoutUtr.length}</CardTitle>
             </CardHeader>
           </Card>
