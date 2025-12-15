@@ -24,9 +24,9 @@ serve(async (req) => {
       );
     }
 
-    const VEO3_API_KEY = Deno.env.get("VEO3_API_KEY");
-    if (!VEO3_API_KEY) {
-      console.error("VEO3_API_KEY not configured");
+    const RUNWAY_API_KEY = Deno.env.get("RUNWAY_API_KEY");
+    if (!RUNWAY_API_KEY) {
+      console.error("RUNWAY_API_KEY not configured");
       return new Response(
         JSON.stringify({ error: "Video generation service not configured" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -83,27 +83,27 @@ The video shows a smooth, professional real estate style walkthrough starting fr
 
     console.log("Video generation prompt:", videoPrompt);
 
-    // Call VEO3 API for video generation
-    console.log("Starting video generation with VEO3...");
+    // Call Runway ML API for video generation
+    console.log("Starting video generation with Runway ML...");
     
-    const veoResponse = await fetch("https://api.veo3gen.co/api/veo/text-to-video", {
+    const runwayResponse = await fetch("https://api.dev.runwayml.com/v1/text_to_video", {
       method: "POST",
       headers: {
-        "X-API-Key": VEO3_API_KEY,
+        "Authorization": `Bearer ${RUNWAY_API_KEY}`,
         "Content-Type": "application/json",
+        "X-Runway-Version": "2024-11-06",
       },
       body: JSON.stringify({
-        prompt: videoPrompt,
-        model: "veo-3.0-generate-preview",
-        durationSeconds: 8,
-        aspectRatio: "16:9",
-        generateAudio: true,
+        model: "gen4_turbo",
+        promptText: videoPrompt,
+        duration: 10,
+        ratio: "16:9",
       }),
     });
 
-    if (!veoResponse.ok) {
-      const errorText = await veoResponse.text();
-      console.error("VEO3 API error:", veoResponse.status, errorText);
+    if (!runwayResponse.ok) {
+      const errorText = await runwayResponse.text();
+      console.error("Runway ML API error:", runwayResponse.status, errorText);
       
       // Update plan with error status
       await supabase
@@ -120,45 +120,22 @@ The video shows a smooth, professional real estate style walkthrough starting fr
       );
     }
 
-    const veoData = await veoResponse.json();
-    console.log("VEO3 initial response:", JSON.stringify(veoData));
+    const runwayData = await runwayResponse.json();
+    console.log("Runway ML initial response:", JSON.stringify(runwayData));
 
-    // VEO3 returns a task ID for async generation, we need to poll for completion
-    const taskId = veoData.task_id || veoData.id || veoData.requestId;
+    // Runway returns a task ID for async generation
+    const taskId = runwayData.id;
     
     if (!taskId) {
-      // If direct video URL is returned
-      if (veoData.video_url || veoData.output) {
-        const videoUrl = veoData.video_url || veoData.output;
-        
-        // Update the plan with video URL
-        await supabase
-          .from("architect_plans")
-          .update({ 
-            payment_status: "completed",
-            ai_generated_file: JSON.stringify({ 
-              videoUrl: videoUrl,
-              type: "home_video",
-              generatedAt: new Date().toISOString()
-            })
-          })
-          .eq("id", planId);
-        
-        return new Response(
-          JSON.stringify({ success: true, videoUrl }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-      
-      console.error("No task ID or video URL in response:", veoData);
+      console.error("No task ID in response:", runwayData);
       return new Response(
-        JSON.stringify({ error: "Invalid response from video service", details: veoData }),
+        JSON.stringify({ error: "Invalid response from video service", details: runwayData }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
     // Poll for video completion (with timeout)
-    const maxAttempts = 60; // 5 minutes max (5 seconds * 60)
+    const maxAttempts = 120; // 10 minutes max (5 seconds * 120)
     let attempts = 0;
     let videoUrl = null;
 
@@ -168,9 +145,10 @@ The video shows a smooth, professional real estate style walkthrough starting fr
 
       console.log(`Polling video status (attempt ${attempts}/${maxAttempts})...`);
 
-      const statusResponse = await fetch(`https://api.veo3gen.co/api/veo/status/${taskId}`, {
+      const statusResponse = await fetch(`https://api.dev.runwayml.com/v1/tasks/${taskId}`, {
         headers: {
-          "X-API-Key": VEO3_API_KEY,
+          "Authorization": `Bearer ${RUNWAY_API_KEY}`,
+          "X-Runway-Version": "2024-11-06",
         },
       });
 
@@ -182,26 +160,26 @@ The video shows a smooth, professional real estate style walkthrough starting fr
       const statusData = await statusResponse.json();
       console.log("Status response:", JSON.stringify(statusData));
 
-      if (statusData.status === "completed" || statusData.status === "success") {
-        videoUrl = statusData.video_url || statusData.output || statusData.result?.video_url;
+      if (statusData.status === "SUCCEEDED") {
+        videoUrl = statusData.output?.[0];
         break;
-      } else if (statusData.status === "failed" || statusData.status === "error") {
+      } else if (statusData.status === "FAILED") {
         console.error("Video generation failed:", statusData);
         
         await supabase
           .from("architect_plans")
           .update({ 
             payment_status: "failed",
-            ai_generated_file: JSON.stringify({ error: statusData.error || "Video generation failed" })
+            ai_generated_file: JSON.stringify({ error: statusData.failure || "Video generation failed" })
           })
           .eq("id", planId);
         
         return new Response(
-          JSON.stringify({ error: statusData.error || "Video generation failed" }),
+          JSON.stringify({ error: statusData.failure || "Video generation failed" }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
-      // Continue polling for pending/processing status
+      // Continue polling for PENDING/RUNNING status
     }
 
     if (!videoUrl) {
