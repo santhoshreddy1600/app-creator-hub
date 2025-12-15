@@ -12,6 +12,8 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import FloorConfiguration, { FloorConfig, VasthuConfig } from "@/components/FloorConfiguration";
+import paymentQr100 from "@/assets/payment-qr-100.jpeg";
+import paymentQr200 from "@/assets/payment-qr-200.jpeg";
 
 const Architect = () => {
   const navigate = useNavigate();
@@ -22,7 +24,9 @@ const Architect = () => {
   const [width, setWidth] = useState("");
   const [length, setLength] = useState("");
   const [floors, setFloors] = useState("1");
-  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
+  const [showUtrInput, setShowUtrInput] = useState(false);
+  const [utrNumber, setUtrNumber] = useState("");
   const [generating, setGenerating] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState("");
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
@@ -51,6 +55,9 @@ const Architect = () => {
     setProgressMessage("");
     setFloorConfigs([]);
     setVasthuConfig({ enabled: false, borewellDirection: "", entrancePosition: "", secondaryEntrance: "", hasLift: false });
+    setShowPayment(false);
+    setShowUtrInput(false);
+    setUtrNumber("");
   };
 
   // Auto-calculate sqft from width and length
@@ -153,11 +160,23 @@ const Architect = () => {
     const amount = type === "video" ? 200 : 100;
     setPlanType(type);
     setCurrentAmount(amount);
-    setShowConfirmation(true);
+    setShowPayment(true);
   };
 
-  const handleConfirmGeneration = async () => {
-    setShowConfirmation(false);
+  const handlePaymentConfirmed = () => {
+    setShowPayment(false);
+    setShowUtrInput(true);
+  };
+
+  const handleUtrSubmit = async () => {
+    if (!utrNumber.trim()) {
+      toast({
+        variant: "destructive",
+        title: "UTR Required",
+        description: "Please enter your UTR number",
+      });
+      return;
+    }
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -175,6 +194,7 @@ const Architect = () => {
           payment_status: "processing",
           plan_type: planType,
           amount: currentAmount,
+          utr_number: utrNumber.trim(),
           width: width ? parseFloat(width) : null,
           length: length ? parseFloat(length) : null,
           floor_configurations: floorConfigs.length > 0 ? floorConfigs : null,
@@ -186,13 +206,14 @@ const Architect = () => {
       if (planError) throw planError;
 
       setCurrentPlanId(planData.id);
+      setShowUtrInput(false);
       setGenerating(true);
       setProgressStatus("waiting_approval");
-      setProgressMessage("Request submitted. Waiting for admin approval...");
+      setProgressMessage("UTR submitted. Waiting for admin to verify payment...");
 
       toast({
-        title: "Request submitted!",
-        description: "Your request is pending admin approval. You'll be notified once approved.",
+        title: "UTR Submitted!",
+        description: "Your payment is being verified. You'll be notified once approved.",
       });
 
       // Send notification to admins
@@ -212,7 +233,7 @@ const Architect = () => {
             sqft: parseInt(sqft),
             floors: parseInt(floors),
             facing,
-            utrNumber: 'DIRECT_REQUEST',
+            utrNumber: utrNumber.trim(),
             amount: currentAmount,
             planType: planType,
             width: width ? parseFloat(width) : null,
@@ -234,8 +255,6 @@ const Architect = () => {
       setProgressStatus("idle");
     }
   };
-
-  // UTR system removed - now using direct admin approval
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -752,13 +771,38 @@ const Architect = () => {
         </Card>
       </main>
 
-      {/* Confirmation Dialog */}
-      <Dialog open={showConfirmation} onOpenChange={setShowConfirmation}>
+      {/* Payment QR Dialog */}
+      <Dialog open={showPayment} onOpenChange={setShowPayment}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Confirm Request</DialogTitle>
+            <DialogTitle>Scan to Pay ₹{currentAmount}</DialogTitle>
             <DialogDescription>
-              You're about to request a {planType === "video" ? "Home Video Tour" : "Floor Plan"} generation
+              Pay for {planType === "video" ? "Home Video Tour" : "Floor Plan"} generation
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center space-y-4 py-4">
+            <img 
+              src={currentAmount === 200 ? paymentQr200 : paymentQr100} 
+              alt="Payment QR Code" 
+              className="w-64 h-64 rounded-lg border"
+            />
+            <p className="text-sm text-muted-foreground text-center">
+              Scan the QR code with any UPI app to pay
+            </p>
+            <Button onClick={handlePaymentConfirmed} className="w-full">
+              I've Completed Payment
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* UTR Input Dialog */}
+      <Dialog open={showUtrInput} onOpenChange={setShowUtrInput}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Enter UTR Number</DialogTitle>
+            <DialogDescription>
+              Enter the 12-digit UTR number from your payment confirmation
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col space-y-4 py-4">
@@ -784,24 +828,17 @@ const Architect = () => {
                 <span className="text-sm font-medium">{facing}</span>
               </div>
             </div>
+            <Input
+              placeholder="Enter 12-digit UTR number"
+              value={utrNumber}
+              onChange={(e) => setUtrNumber(e.target.value)}
+            />
             <p className="text-xs text-muted-foreground text-center">
-              Your request will be sent for admin approval. Payment will be collected upon approval.
+              You can find the UTR number in your payment confirmation message or UPI app transaction history
             </p>
-            <div className="flex gap-2">
-              <Button 
-                variant="outline"
-                className="flex-1" 
-                onClick={() => setShowConfirmation(false)}
-              >
-                Cancel
-              </Button>
-              <Button 
-                className="flex-1" 
-                onClick={handleConfirmGeneration}
-              >
-                Confirm Request
-              </Button>
-            </div>
+            <Button onClick={handleUtrSubmit} className="w-full">
+              Submit UTR
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
