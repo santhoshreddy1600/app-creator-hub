@@ -3,6 +3,9 @@ project_id = "mpxdsrvxvrfpridpybyk"
 [functions.generate-house-plan]
 verify_jwt = true
 
+[functions.generate-home-video]
+verify_jwt = true
+
 [functions.send-otp]
 verify_jwt = false
 

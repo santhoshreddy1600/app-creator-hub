@@ -5,14 +5,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Sparkles, Download, Clock, Loader2 } from "lucide-react";
+import { ArrowLeft, Sparkles, Download, Clock, Loader2, Video } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import paymentQR100 from "@/assets/payment-qr-100.jpeg";
-import paymentQR200 from "@/assets/payment-qr-200.jpeg";
 import FloorConfiguration, { FloorConfig, VasthuConfig } from "@/components/FloorConfiguration";
 
 const Architect = () => {
@@ -24,13 +22,11 @@ const Architect = () => {
   const [width, setWidth] = useState("");
   const [length, setLength] = useState("");
   const [floors, setFloors] = useState("1");
-  const [showPayment, setShowPayment] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState("");
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
-  const [utrNumber, setUtrNumber] = useState("");
-  const [showUtrInput, setShowUtrInput] = useState(false);
-  const [planType, setPlanType] = useState<"2d" | "3d">("2d");
+  const [planType, setPlanType] = useState<"2d" | "video">("2d");
   const [currentAmount, setCurrentAmount] = useState(100);
   const [progressStatus, setProgressStatus] = useState<"idle" | "waiting_approval" | "generating" | "completed">("idle");
   const [progressMessage, setProgressMessage] = useState("");
@@ -131,7 +127,7 @@ const Architect = () => {
     return () => clearInterval(pollInterval);
   }, [currentPlanId, progressStatus, toast]);
 
-  const handleGeneratePlan = async (type: "2d" | "3d") => {
+  const handleGeneratePlan = async (type: "2d" | "video") => {
     if (!sqft || !bhk || !facing) {
       toast({
         variant: "destructive",
@@ -154,9 +150,14 @@ const Architect = () => {
       return;
     }
 
-    const amount = type === "3d" ? 200 : 100;
+    const amount = type === "video" ? 200 : 100;
     setPlanType(type);
     setCurrentAmount(amount);
+    setShowConfirmation(true);
+  };
+
+  const handleConfirmGeneration = async () => {
+    setShowConfirmation(false);
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -171,9 +172,9 @@ const Architect = () => {
           bhk: parseInt(bhk),
           facing,
           floors: parseInt(floors),
-          payment_status: "pending",
-          plan_type: type,
-          amount,
+          payment_status: "processing",
+          plan_type: planType,
+          amount: currentAmount,
           width: width ? parseFloat(width) : null,
           length: length ? parseFloat(length) : null,
           floor_configurations: floorConfigs.length > 0 ? floorConfigs : null,
@@ -185,75 +186,35 @@ const Architect = () => {
       if (planError) throw planError;
 
       setCurrentPlanId(planData.id);
-      setShowPayment(true);
-    } catch (error: any) {
+      setGenerating(true);
+      setProgressStatus("waiting_approval");
+      setProgressMessage("Request submitted. Waiting for admin approval...");
+
       toast({
-        variant: "destructive",
-        title: "Error",
-        description: error.message,
+        title: "Request submitted!",
+        description: "Your request is pending admin approval. You'll be notified once approved.",
       });
-    }
-  };
-
-  const handlePaymentConfirmed = () => {
-    setShowPayment(false);
-    setShowUtrInput(true);
-  };
-
-  const handleUtrSubmit = async () => {
-    if (utrNumber.length !== 12 || !/^\d{12}$/.test(utrNumber)) {
-      toast({
-        variant: "destructive",
-        title: "Invalid UTR",
-        description: "Please enter a valid 12-digit UTR number",
-      });
-      return;
-    }
-
-    if (!currentPlanId) return;
-
-    setShowUtrInput(false);
-    setGenerating(true);
-    setProgressStatus("waiting_approval");
-    setProgressMessage("Submitting payment verification...");
-
-    toast({
-      title: "UTR submitted successfully",
-      description: "Your request is pending admin approval. You'll be notified once approved.",
-    });
-
-    try {
-      // Update UTR number and mark as processing (waiting for admin approval)
-      const { error: updateError } = await supabase
-        .from("architect_plans")
-        .update({ 
-          utr_number: utrNumber,
-          payment_status: "processing" // Admin will approve/reject this
-        })
-        .eq("id", currentPlanId);
-
-      if (updateError) throw updateError;
 
       // Send notification to admins
       try {
-        const { data: { user } } = await supabase.auth.getUser();
         const { data: profile } = await supabase
           .from('profiles')
           .select('full_name, phone')
-          .eq('id', user?.id)
+          .eq('id', user.id)
           .single();
 
         await supabase.functions.invoke('notify-admin-utr', {
           body: {
-            planId: currentPlanId,
+            planId: planData.id,
             userName: profile?.full_name || 'Unknown User',
             userPhone: profile?.phone || '',
             bhk: parseInt(bhk),
             sqft: parseInt(sqft),
             floors: parseInt(floors),
             facing,
-            utrNumber,
+            utrNumber: 'DIRECT_REQUEST',
             amount: currentAmount,
+            planType: planType,
             width: width ? parseFloat(width) : null,
             length: length ? parseFloat(length) : null,
             floorConfigurations: floorConfigs.length > 0 ? floorConfigs : null,
@@ -262,11 +223,7 @@ const Architect = () => {
         });
       } catch (notifyError) {
         console.error('Failed to notify admin:', notifyError);
-        // Don't fail the whole operation if notification fails
       }
-
-      // Don't reset form or plan ID - we need to poll for updates
-      setUtrNumber("");
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -277,6 +234,8 @@ const Architect = () => {
       setProgressStatus("idle");
     }
   };
+
+  // UTR system removed - now using direct admin approval
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -502,17 +461,17 @@ const Architect = () => {
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">3D Rendering</span>
+                  <span className="text-sm text-muted-foreground">Home Video Tour</span>
                   <span className="text-lg font-semibold">₹200</span>
                 </div>
                 <Button 
                   className="w-full gap-2" 
                   size="lg"
-                  onClick={() => handleGeneratePlan("3d")}
+                  onClick={() => handleGeneratePlan("video")}
                   disabled={generating}
                 >
-                  <Sparkles className="h-4 w-4" />
-                  {generating ? "Generating..." : "Generate 3D Plan"}
+                  <Video className="h-4 w-4" />
+                  {generating ? "Generating..." : "Generate Home Video"}
                 </Button>
               </div>
             </div>
@@ -588,13 +547,57 @@ const Architect = () => {
 
             {generatedPlan && (
               <div className="pt-4 border-t space-y-4">
-                <h3 className="font-semibold">Your Generated Floor Plans:</h3>
+                <h3 className="font-semibold">
+                  {(() => {
+                    try {
+                      const data = JSON.parse(generatedPlan);
+                      return data.type === "home_video" ? "Your Generated Home Video:" : "Your Generated Floor Plans:";
+                    } catch {
+                      return "Your Generated Floor Plans:";
+                    }
+                  })()}
+                </h3>
                 <p className="text-sm text-muted-foreground">
                   {bhk} BHK • {sqft} sq ft • {facing} Facing • {floors} Floor(s)
                 </p>
                 {(() => {
                   try {
                     const data = JSON.parse(generatedPlan);
+                    
+                    // Handle home video format
+                    if (data.type === "home_video" && data.videoUrl) {
+                      return (
+                        <div className="space-y-4">
+                          <div className="relative w-full aspect-video bg-muted rounded-lg overflow-hidden">
+                            <video 
+                              src={data.videoUrl} 
+                              controls
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+                          <Button 
+                            onClick={() => {
+                              const a = document.createElement('a');
+                              a.href = data.videoUrl;
+                              a.download = `home-video-${bhk}BHK-${sqft}sqft.mp4`;
+                              a.click();
+                            }}
+                            className="w-full gap-2"
+                            variant="outline"
+                          >
+                            <Download className="h-4 w-4" />
+                            Download Home Video
+                          </Button>
+                          <Button 
+                            onClick={resetForm}
+                            className="w-full gap-2"
+                          >
+                            <Sparkles className="h-4 w-4" />
+                            Generate New Plan
+                          </Button>
+                        </div>
+                      );
+                    }
                     
                     // New format with multiple floor plans
                     if (data.floorPlans && Array.isArray(data.floorPlans)) {
@@ -749,71 +752,57 @@ const Architect = () => {
         </Card>
       </main>
 
-      {/* Payment Dialog */}
-      <Dialog open={showPayment} onOpenChange={setShowPayment}>
+      {/* Confirmation Dialog */}
+      <Dialog open={showConfirmation} onOpenChange={setShowConfirmation}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Complete Payment</DialogTitle>
+            <DialogTitle>Confirm Request</DialogTitle>
             <DialogDescription>
-              Scan the QR code to pay ₹100 via any UPI app
+              You're about to request a {planType === "video" ? "Home Video Tour" : "Floor Plan"} generation
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col items-center space-y-4 py-4">
-            <img 
-              src={planType === "3d" ? paymentQR200 : paymentQR100} 
-              alt="Payment QR Code" 
-              className="w-64 h-64 object-contain rounded-lg border"
-            />
-            <div className="text-center space-y-2">
-              <p className="text-sm font-medium">UPI ID: santhoshreddy01600@okicici</p>
-              <p className="text-xs text-muted-foreground">Amount: ₹{currentAmount}</p>
-              <p className="text-xs text-muted-foreground">Plan Type: {planType === "3d" ? "3D Rendering" : "2D Floor Plan"}</p>
+          <div className="flex flex-col space-y-4 py-4">
+            <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Plan Type:</span>
+                <span className="text-sm font-medium">{planType === "video" ? "Home Video Tour" : "2D Floor Plan"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Amount:</span>
+                <span className="text-sm font-medium">₹{currentAmount}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">BHK:</span>
+                <span className="text-sm font-medium">{bhk} BHK</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Area:</span>
+                <span className="text-sm font-medium">{sqft} sq ft × {floors} floor(s)</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-muted-foreground">Facing:</span>
+                <span className="text-sm font-medium">{facing}</span>
+              </div>
             </div>
-            <Button 
-              className="w-full" 
-              onClick={handlePaymentConfirmed}
-            >
-              I've Completed Payment
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* UTR Input Dialog */}
-      <Dialog open={showUtrInput} onOpenChange={setShowUtrInput}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Enter UTR Number</DialogTitle>
-            <DialogDescription>
-              Please enter the 12-digit UTR number from your payment confirmation
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="flex flex-col gap-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="utr">UTR Number</Label>
-              <Input
-                id="utr"
-                placeholder="Enter 12-digit UTR"
-                value={utrNumber}
-                onChange={(e) => setUtrNumber(e.target.value.replace(/\D/g, "").slice(0, 12))}
-                maxLength={12}
-                className="text-center text-lg tracking-wider"
-              />
-              <p className="text-xs text-muted-foreground text-center">
-                {utrNumber.length}/12 digits
-              </p>
+            <p className="text-xs text-muted-foreground text-center">
+              Your request will be sent for admin approval. Payment will be collected upon approval.
+            </p>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline"
+                className="flex-1" 
+                onClick={() => setShowConfirmation(false)}
+              >
+                Cancel
+              </Button>
+              <Button 
+                className="flex-1" 
+                onClick={handleConfirmGeneration}
+              >
+                Confirm Request
+              </Button>
             </div>
           </div>
-
-          <Button 
-            onClick={handleUtrSubmit} 
-            className="w-full"
-            size="lg"
-            disabled={utrNumber.length !== 12}
-          >
-            Generate Plan
-          </Button>
         </DialogContent>
       </Dialog>
 
