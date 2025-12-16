@@ -78,10 +78,12 @@ serve(async (req) => {
       vasthuDescription = ` The house follows Vasthu principles with entrance facing ${vasthuConfig.entrancePosition || facingDirection}.`;
     }
 
-    // Create detailed prompt for home tour video
-    const videoPrompt = `Cinematic 4K home tour video walkthrough of a beautiful modern Indian residential house. ${bhk} BHK home, ${totalSqft} square feet total area${floors > 1 ? ` spread across ${floors} floors` : ""}. ${facingDirection} facing property with ${roomDescription}.${vasthuDescription}
+    // Create detailed prompt for home tour video - more specific for actual home interiors
+    const videoPrompt = `Professional real estate walkthrough video of a modern ${bhk} BHK Indian home interior. ${totalSqft} square feet${floors > 1 ? ` across ${floors} floors` : ""}. ${facingDirection} facing.${vasthuDescription}
 
-The video shows a smooth, professional real estate style walkthrough starting from the main entrance, moving through the living room, showcasing the kitchen, bedrooms with attached bathrooms, and any special features. Modern Indian architecture with clean lines, marble flooring, wooden accents, and contemporary furniture. Natural lighting through large windows, warm ambient lighting in evening shots. Professional camera movement with steady gimbal shots, slow revealing pans, and elegant transitions between rooms. High-end real estate promotional video quality.`;
+Show interior rooms: spacious living room with sofa and TV, modern modular kitchen with countertops, master bedroom with bed and wardrobe, ${bhk > 1 ? `${bhk - 1} additional bedrooms, ` : ""}attached bathroom with tiles and fittings.
+
+Features: Polished vitrified tile flooring, painted walls in neutral colors, large windows with natural light, ceiling fans, modern light fixtures. Smooth camera movement walking through each room. Realistic Indian home interior design, not empty rooms. Professional real estate video quality.`;
 
     console.log("Video generation prompt:", videoPrompt);
 
@@ -138,7 +140,7 @@ The video shows a smooth, professional real estate style walkthrough starting fr
     // Poll for video completion (with timeout)
     const maxAttempts = 60; // 5 minutes max (5 seconds * 60)
     let attempts = 0;
-    let videoUrl = null;
+    let googleVideoUrl = null;
 
     while (attempts < maxAttempts) {
       await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds
@@ -168,8 +170,8 @@ The video shows a smooth, professional real estate style walkthrough starting fr
         const generatedSamples = statusData.response?.generateVideoResponse?.generatedSamples;
         
         if (generatedSamples && generatedSamples.length > 0) {
-          videoUrl = generatedSamples[0].video?.uri;
-          console.log("Video URL found:", videoUrl);
+          googleVideoUrl = generatedSamples[0].video?.uri;
+          console.log("Google video URL found:", googleVideoUrl);
           break;
         } else if (statusData.error) {
           console.error("Video generation failed:", statusData.error);
@@ -191,7 +193,7 @@ The video shows a smooth, professional real estate style walkthrough starting fr
       // Continue polling if not done
     }
 
-    if (!videoUrl) {
+    if (!googleVideoUrl) {
       console.error("Video generation timed out");
       
       await supabase
@@ -208,13 +210,76 @@ The video shows a smooth, professional real estate style walkthrough starting fr
       );
     }
 
-    // Update the plan with video URL
+    // Download the video from Google (requires API key authentication)
+    console.log("Downloading video from Google...");
+    const videoDownloadResponse = await fetch(googleVideoUrl, {
+      headers: {
+        "x-goog-api-key": GEMINI_API_KEY,
+      },
+    });
+
+    if (!videoDownloadResponse.ok) {
+      console.error("Failed to download video:", videoDownloadResponse.status);
+      
+      await supabase
+        .from("architect_plans")
+        .update({ 
+          payment_status: "failed",
+          ai_generated_file: JSON.stringify({ error: "Failed to download generated video" })
+        })
+        .eq("id", planId);
+      
+      return new Response(
+        JSON.stringify({ error: "Failed to download generated video" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const videoBlob = await videoDownloadResponse.blob();
+    console.log("Video downloaded, size:", videoBlob.size, "bytes");
+
+    // Upload to Supabase storage
+    const fileName = `home-videos/${planId}-${Date.now()}.mp4`;
+    
+    const { data: uploadData, error: uploadError } = await supabase.storage
+      .from("property-images")
+      .upload(fileName, videoBlob, {
+        contentType: "video/mp4",
+        upsert: true,
+      });
+
+    if (uploadError) {
+      console.error("Failed to upload video to storage:", uploadError);
+      
+      await supabase
+        .from("architect_plans")
+        .update({ 
+          payment_status: "failed",
+          ai_generated_file: JSON.stringify({ error: "Failed to store generated video" })
+        })
+        .eq("id", planId);
+      
+      return new Response(
+        JSON.stringify({ error: "Failed to store generated video" }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Get public URL for the uploaded video
+    const { data: publicUrlData } = supabase.storage
+      .from("property-images")
+      .getPublicUrl(fileName);
+
+    const publicVideoUrl = publicUrlData.publicUrl;
+    console.log("Video uploaded to storage:", publicVideoUrl);
+
+    // Update the plan with public video URL
     await supabase
       .from("architect_plans")
       .update({ 
         payment_status: "completed",
         ai_generated_file: JSON.stringify({ 
-          videoUrl: videoUrl,
+          videoUrl: publicVideoUrl,
           type: "home_video",
           operationName: operationName,
           generatedAt: new Date().toISOString()
@@ -222,10 +287,10 @@ The video shows a smooth, professional real estate style walkthrough starting fr
       })
       .eq("id", planId);
 
-    console.log("Video generation completed successfully:", videoUrl);
+    console.log("Video generation completed successfully:", publicVideoUrl);
 
     return new Response(
-      JSON.stringify({ success: true, videoUrl }),
+      JSON.stringify({ success: true, videoUrl: publicVideoUrl }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
 
