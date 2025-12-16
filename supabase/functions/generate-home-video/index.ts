@@ -6,6 +6,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -24,9 +26,9 @@ serve(async (req) => {
       );
     }
 
-    const VEO3_API_KEY = Deno.env.get("VEO3_API_KEY");
-    if (!VEO3_API_KEY) {
-      console.error("VEO3_API_KEY not configured");
+    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
+    if (!GEMINI_API_KEY) {
+      console.error("GEMINI_API_KEY not configured");
       return new Response(
         JSON.stringify({ error: "Video generation service not configured" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -83,27 +85,26 @@ The video shows a smooth, professional real estate style walkthrough starting fr
 
     console.log("Video generation prompt:", videoPrompt);
 
-    // Call VEO3 API for video generation
-    console.log("Starting video generation with VEO3...");
+    // Call Google Veo 3.1 API for video generation
+    console.log("Starting video generation with Google Veo 3.1...");
     
-    const veoResponse = await fetch("https://api.veo3gen.co/api/veo/text-to-video", {
-      method: "POST",
-      headers: {
-        "X-API-Key": VEO3_API_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        prompt: videoPrompt,
-        model: "veo-3.0-generate-preview",
-        durationSeconds: 8,
-        aspectRatio: "16:9",
-        generateAudio: true,
-      }),
-    });
+    const veoResponse = await fetch(
+      `${GEMINI_BASE_URL}/models/veo-3.1-generate-preview:predictLongRunning`,
+      {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": GEMINI_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          instances: [{ prompt: videoPrompt }],
+        }),
+      }
+    );
 
     if (!veoResponse.ok) {
       const errorText = await veoResponse.text();
-      console.error("VEO3 API error:", veoResponse.status, errorText);
+      console.error("Veo 3.1 API error:", veoResponse.status, errorText);
       
       // Update plan with error status
       await supabase
@@ -121,36 +122,13 @@ The video shows a smooth, professional real estate style walkthrough starting fr
     }
 
     const veoData = await veoResponse.json();
-    console.log("VEO3 initial response:", JSON.stringify(veoData));
+    console.log("Veo 3.1 initial response:", JSON.stringify(veoData));
 
-    // VEO3 returns a task ID for async generation, we need to poll for completion
-    const taskId = veoData.task_id || veoData.id || veoData.requestId;
+    // Veo 3.1 returns an operation name for async generation
+    const operationName = veoData.name;
     
-    if (!taskId) {
-      // If direct video URL is returned
-      if (veoData.video_url || veoData.output) {
-        const videoUrl = veoData.video_url || veoData.output;
-        
-        // Update the plan with video URL
-        await supabase
-          .from("architect_plans")
-          .update({ 
-            payment_status: "completed",
-            ai_generated_file: JSON.stringify({ 
-              videoUrl: videoUrl,
-              type: "home_video",
-              generatedAt: new Date().toISOString()
-            })
-          })
-          .eq("id", planId);
-        
-        return new Response(
-          JSON.stringify({ success: true, videoUrl }),
-          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-      
-      console.error("No task ID or video URL in response:", veoData);
+    if (!operationName) {
+      console.error("No operation name in response:", veoData);
       return new Response(
         JSON.stringify({ error: "Invalid response from video service", details: veoData }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -168,11 +146,14 @@ The video shows a smooth, professional real estate style walkthrough starting fr
 
       console.log(`Polling video status (attempt ${attempts}/${maxAttempts})...`);
 
-      const statusResponse = await fetch(`https://api.veo3gen.co/api/veo/status/${taskId}`, {
-        headers: {
-          "X-API-Key": VEO3_API_KEY,
-        },
-      });
+      const statusResponse = await fetch(
+        `${GEMINI_BASE_URL}/${operationName}`,
+        {
+          headers: {
+            "x-goog-api-key": GEMINI_API_KEY,
+          },
+        }
+      );
 
       if (!statusResponse.ok) {
         console.error("Status check failed:", statusResponse.status);
@@ -182,26 +163,32 @@ The video shows a smooth, professional real estate style walkthrough starting fr
       const statusData = await statusResponse.json();
       console.log("Status response:", JSON.stringify(statusData));
 
-      if (statusData.status === "completed" || statusData.status === "success") {
-        videoUrl = statusData.video_url || statusData.output || statusData.result?.video_url;
-        break;
-      } else if (statusData.status === "failed" || statusData.status === "error") {
-        console.error("Video generation failed:", statusData);
+      if (statusData.done === true) {
+        // Video generation completed
+        const generatedSamples = statusData.response?.generateVideoResponse?.generatedSamples;
         
-        await supabase
-          .from("architect_plans")
-          .update({ 
-            payment_status: "failed",
-            ai_generated_file: JSON.stringify({ error: statusData.error || "Video generation failed" })
-          })
-          .eq("id", planId);
-        
-        return new Response(
-          JSON.stringify({ error: statusData.error || "Video generation failed" }),
-          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
+        if (generatedSamples && generatedSamples.length > 0) {
+          videoUrl = generatedSamples[0].video?.uri;
+          console.log("Video URL found:", videoUrl);
+          break;
+        } else if (statusData.error) {
+          console.error("Video generation failed:", statusData.error);
+          
+          await supabase
+            .from("architect_plans")
+            .update({ 
+              payment_status: "failed",
+              ai_generated_file: JSON.stringify({ error: statusData.error.message || "Video generation failed" })
+            })
+            .eq("id", planId);
+          
+          return new Response(
+            JSON.stringify({ error: statusData.error.message || "Video generation failed" }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
       }
-      // Continue polling for pending/processing status
+      // Continue polling if not done
     }
 
     if (!videoUrl) {
@@ -211,12 +198,12 @@ The video shows a smooth, professional real estate style walkthrough starting fr
         .from("architect_plans")
         .update({ 
           payment_status: "timeout",
-          ai_generated_file: JSON.stringify({ error: "Video generation timed out", taskId })
+          ai_generated_file: JSON.stringify({ error: "Video generation timed out", operationName })
         })
         .eq("id", planId);
       
       return new Response(
-        JSON.stringify({ error: "Video generation timed out. Please try again.", taskId }),
+        JSON.stringify({ error: "Video generation timed out. Please try again.", operationName }),
         { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -229,7 +216,7 @@ The video shows a smooth, professional real estate style walkthrough starting fr
         ai_generated_file: JSON.stringify({ 
           videoUrl: videoUrl,
           type: "home_video",
-          taskId: taskId,
+          operationName: operationName,
           generatedAt: new Date().toISOString()
         })
       })
