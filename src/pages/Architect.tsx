@@ -583,7 +583,61 @@ const Architect = () => {
                   try {
                     const data = JSON.parse(generatedPlan);
                     
-                    // Handle home video format
+                    // Handle home video collection format (individual room videos)
+                    if (data.type === "home_video_collection" && data.videos && Array.isArray(data.videos)) {
+                      const roomNames: Record<string, string> = {
+                        living_room: "Living Room",
+                        kitchen: "Kitchen",
+                        master_bedroom: "Master Bedroom",
+                        bedroom_2: "Bedroom 2",
+                        bathroom: "Bathroom",
+                        second_floor: "Second Floor"
+                      };
+                      
+                      return (
+                        <div className="space-y-6">
+                          <p className="text-sm text-muted-foreground text-center">
+                            {data.totalVideos} room videos generated (8 seconds each)
+                          </p>
+                          {data.videos.map((video: { name: string; url: string }, index: number) => (
+                            <div key={index} className="space-y-2">
+                              <h4 className="text-sm font-medium">{roomNames[video.name] || video.name}</h4>
+                              <div className="relative w-full aspect-video bg-muted rounded-lg overflow-hidden border">
+                                <video 
+                                  src={video.url} 
+                                  controls
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                              <Button 
+                                onClick={() => {
+                                  const a = document.createElement('a');
+                                  a.href = video.url;
+                                  a.download = `${video.name}-${bhk}BHK-${sqft}sqft.mp4`;
+                                  a.click();
+                                }}
+                                className="w-full gap-2"
+                                variant="outline"
+                                size="sm"
+                              >
+                                <Download className="h-4 w-4" />
+                                Download {roomNames[video.name] || video.name}
+                              </Button>
+                            </div>
+                          ))}
+                          
+                          <Button 
+                            onClick={resetForm}
+                            className="w-full gap-2"
+                          >
+                            <Sparkles className="h-4 w-4" />
+                            Generate New Plan
+                          </Button>
+                        </div>
+                      );
+                    }
+                    
+                    // Handle single home video format (legacy)
                     if (data.type === "home_video" && data.videoUrl) {
                       return (
                         <div className="space-y-4">
