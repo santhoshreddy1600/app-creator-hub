@@ -238,11 +238,11 @@ Features: Polished vitrified tile flooring, painted walls in neutral colors, lar
     const videoBlob = await videoDownloadResponse.blob();
     console.log("Video downloaded, size:", videoBlob.size, "bytes");
 
-    // Upload to Supabase storage
-    const fileName = `home-videos/${planId}-${Date.now()}.mp4`;
+    // Upload to Supabase storage (home-videos bucket)
+    const fileName = `${planId}-${Date.now()}.mp4`;
     
     const { data: uploadData, error: uploadError } = await supabase.storage
-      .from("property-images")
+      .from("home-videos")
       .upload(fileName, videoBlob, {
         contentType: "video/mp4",
         upsert: true,
@@ -267,7 +267,7 @@ Features: Polished vitrified tile flooring, painted walls in neutral colors, lar
 
     // Get public URL for the uploaded video
     const { data: publicUrlData } = supabase.storage
-      .from("property-images")
+      .from("home-videos")
       .getPublicUrl(fileName);
 
     const publicVideoUrl = publicUrlData.publicUrl;
