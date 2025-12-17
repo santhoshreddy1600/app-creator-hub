@@ -448,23 +448,33 @@ const Admin = () => {
         });
 
         if (genError) {
-          let errorMessage = isVideoRequest 
-            ? "Failed to generate home video. Please try again." 
+          let errorMessage = isVideoRequest
+            ? "Failed to generate home video. Please try again."
             : "Failed to generate floor plan. Please try again.";
-          
-          // Handle specific error types
-          if (genError.message?.includes("payment") || genError.message?.includes("credits")) {
+
+          const status = (genError as any)?.status;
+          const msg = genError.message || "";
+
+          // Handle rate limit / quota errors
+          if (
+            status === 429 ||
+            msg.includes("429") ||
+            msg.includes("RESOURCE_EXHAUSTED") ||
+            msg.toLowerCase().includes("quota")
+          ) {
+            errorMessage = "Video generation quota exceeded. Please wait and try again, or increase the video API quota/billing.";
+          } else if (msg.includes("payment") || msg.includes("credits")) {
             errorMessage = "AI service requires additional credits. Please add credits to your Lovable workspace to continue. Visit Settings → Workspace → Usage.";
-          } else if (genError.message?.includes("fetch failed")) {
+          } else if (msg.includes("fetch failed")) {
             errorMessage = "Network error. Please check your connection and try again.";
-          } else if (genError.message?.includes("timeout")) {
+          } else if (msg.includes("timeout")) {
             errorMessage = "Generation timed out. The AI service may be busy. Please try again in a few minutes.";
-          } else if (genError.message?.includes("capacity")) {
+          } else if (msg.includes("capacity")) {
             errorMessage = "AI service is at capacity. Please try again in a few minutes.";
-          } else if (genError.message?.includes("loading")) {
+          } else if (msg.includes("loading")) {
             errorMessage = "AI model is loading. Please wait a moment and try again.";
-          } else if (genError.message) {
-            errorMessage = genError.message;
+          } else if (msg) {
+            errorMessage = msg;
           }
 
           toast({

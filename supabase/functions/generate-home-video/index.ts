@@ -26,9 +26,9 @@ serve(async (req) => {
       );
     }
 
-    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-    if (!GEMINI_API_KEY) {
-      console.error("GEMINI_API_KEY not configured");
+    const VEO_API_KEY = Deno.env.get("VEO3_API_KEY") ?? Deno.env.get("GEMINI_API_KEY");
+    if (!VEO_API_KEY) {
+      console.error("VEO3_API_KEY/GEMINI_API_KEY not configured");
       return new Response(
         JSON.stringify({ error: "Video generation service not configured" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -97,9 +97,16 @@ serve(async (req) => {
     console.log(`Generating ${roomVideos.length} individual room videos (8 seconds each)...`);
 
     // Function to generate a single room video
-    async function generateRoomVideo(room: { name: string; prompt: string }, apiKey: string): Promise<{ name: string; url: string } | null> {
+    type RoomVideoResult =
+      | { ok: true; name: string; url: string }
+      | { ok: false; status: number; message: string };
+
+    async function generateRoomVideo(
+      room: { name: string; prompt: string },
+      apiKey: string
+    ): Promise<RoomVideoResult> {
       console.log(`Starting video generation for: ${room.name}`);
-      
+
       const veoResponse = await fetch(
         `${GEMINI_BASE_URL}/models/veo-3.1-generate-preview:predictLongRunning`,
         {
@@ -122,49 +129,63 @@ serve(async (req) => {
       if (!veoResponse.ok) {
         const errorText = await veoResponse.text();
         console.error(`Veo API error for ${room.name}:`, errorText);
-        return null;
+
+        // Surface quota/rate-limit clearly to the caller
+        if (veoResponse.status === 429 || errorText.includes("RESOURCE_EXHAUSTED")) {
+          return {
+            ok: false,
+            status: 429,
+            message:
+              "Video generation quota exceeded. Please wait a while and retry, or increase the API quota/billing for the video provider.",
+          };
+        }
+
+        return {
+          ok: false,
+          status: veoResponse.status,
+          message: "Video generation failed to start for this room.",
+        };
       }
 
       const veoData = await veoResponse.json();
       const operationName = veoData.name;
-      
+
       if (!operationName) {
         console.error(`No operation name for ${room.name}`);
-        return null;
+        return { ok: false, status: 500, message: "Video generation did not return an operation id." };
       }
 
       // Poll for completion
       const maxAttempts = 60; // 5 minutes max per video
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, 5000));
-        
-        const statusResponse = await fetch(
-          `${GEMINI_BASE_URL}/${operationName}`,
-          { headers: { "x-goog-api-key": apiKey } }
-        );
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+
+        const statusResponse = await fetch(`${GEMINI_BASE_URL}/${operationName}`, {
+          headers: { "x-goog-api-key": apiKey },
+        });
 
         if (!statusResponse.ok) continue;
 
         const statusData = await statusResponse.json();
-        
+
         if (statusData.done === true) {
           const generatedSamples = statusData.response?.generateVideoResponse?.generatedSamples;
           if (generatedSamples?.[0]?.video?.uri) {
             const googleVideoUrl = generatedSamples[0].video.uri;
-            
+
             // Download video
             const videoDownloadResponse = await fetch(googleVideoUrl, {
               headers: { "x-goog-api-key": apiKey },
             });
-            
+
             if (!videoDownloadResponse.ok) {
               console.error(`Failed to download ${room.name} video`);
-              return null;
+              return { ok: false, status: 502, message: "Failed to download generated video." };
             }
 
             const videoBlob = await videoDownloadResponse.blob();
             const fileName = `${planId}-${room.name}-${Date.now()}.mp4`;
-            
+
             // Upload to storage
             const { error: uploadError } = await supabase.storage
               .from("home-videos")
@@ -175,7 +196,7 @@ serve(async (req) => {
 
             if (uploadError) {
               console.error(`Failed to upload ${room.name} video:`, uploadError);
-              return null;
+              return { ok: false, status: 500, message: "Failed to upload generated video." };
             }
 
             const { data: publicUrlData } = supabase.storage
@@ -183,28 +204,57 @@ serve(async (req) => {
               .getPublicUrl(fileName);
 
             console.log(`${room.name} video completed:`, publicUrlData.publicUrl);
-            return { name: room.name, url: publicUrlData.publicUrl };
+            return { ok: true, name: room.name, url: publicUrlData.publicUrl };
           }
-          
+
           if (statusData.error) {
             console.error(`${room.name} generation failed:`, statusData.error);
-            return null;
+            return { ok: false, status: 500, message: "Video generation failed during processing." };
           }
         }
       }
-      
+
       console.error(`${room.name} video timed out`);
-      return null;
+      return { ok: false, status: 504, message: "Video generation timed out." };
     }
 
     // Generate all room videos sequentially (to avoid rate limits)
     const generatedVideos: { name: string; url: string }[] = [];
-    
+    let rateLimitMessage: string | null = null;
+
     for (const room of roomVideos) {
-      const result = await generateRoomVideo(room, GEMINI_API_KEY);
-      if (result) {
-        generatedVideos.push(result);
+      const result = await generateRoomVideo(room, VEO_API_KEY);
+
+      if (result.ok) {
+        generatedVideos.push({ name: result.name, url: result.url });
+        continue;
       }
+
+      if (result.status === 429) {
+        rateLimitMessage = result.message;
+        break;
+      }
+
+      // For non-rate-limit errors, continue trying next rooms (best-effort)
+      console.error(`Room ${room.name} failed:`, result.message);
+    }
+
+    if (rateLimitMessage) {
+      await supabase
+        .from("architect_plans")
+        .update({
+          payment_status: "approved",
+          ai_generated_file: JSON.stringify({
+            error: rateLimitMessage,
+            errorType: "rate_limited",
+          }),
+        })
+        .eq("id", planId);
+
+      return new Response(JSON.stringify({ error: rateLimitMessage, errorType: "rate_limited" }), {
+        status: 429,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // Check if any videos were generated
