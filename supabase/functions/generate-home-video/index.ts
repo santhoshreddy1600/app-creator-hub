@@ -96,6 +96,24 @@ serve(async (req) => {
 
     console.log(`Generating ${roomVideos.length} individual room videos (8 seconds each)...`);
 
+    // Helper to update progress in database
+    async function updateProgress(status: string, currentRoom: string | null, completedRooms: string[], error?: string) {
+      await supabase
+        .from("architect_plans")
+        .update({
+          ai_generated_file: JSON.stringify({
+            type: "video_progress",
+            status,
+            currentRoom,
+            completedRooms,
+            totalRooms: roomVideos.map(r => r.name),
+            error,
+            updatedAt: new Date().toISOString()
+          })
+        })
+        .eq("id", planId);
+    }
+
     // Function to generate a single room video
     type RoomVideoResult =
       | { ok: true; name: string; url: string }
@@ -220,23 +238,35 @@ serve(async (req) => {
 
     // Generate all room videos sequentially (to avoid rate limits)
     const generatedVideos: { name: string; url: string }[] = [];
+    const completedRoomNames: string[] = [];
     let rateLimitMessage: string | null = null;
+    let failedRoom: string | null = null;
 
     for (const room of roomVideos) {
+      // Update progress: starting this room
+      await updateProgress("generating", room.name, completedRoomNames);
+      
       const result = await generateRoomVideo(room, VEO_API_KEY);
 
       if (result.ok) {
         generatedVideos.push({ name: result.name, url: result.url });
+        completedRoomNames.push(result.name);
+        console.log(`✓ ${room.name} completed (${completedRoomNames.length}/${roomVideos.length})`);
         continue;
       }
 
       if (result.status === 429) {
         rateLimitMessage = result.message;
+        failedRoom = room.name;
+        await updateProgress("rate_limited", room.name, completedRoomNames, rateLimitMessage);
         break;
       }
 
-      // For non-rate-limit errors, continue trying next rooms (best-effort)
-      console.error(`Room ${room.name} failed:`, result.message);
+      // For non-rate-limit errors, log and mark as failed
+      console.error(`✗ Room ${room.name} failed:`, result.message);
+      failedRoom = room.name;
+      await updateProgress("failed", room.name, completedRoomNames, result.message);
+      break; // Stop on first failure to show exactly where it failed
     }
 
     if (rateLimitMessage) {

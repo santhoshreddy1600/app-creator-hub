@@ -34,6 +34,12 @@ const Architect = () => {
   const [currentAmount, setCurrentAmount] = useState(100);
   const [progressStatus, setProgressStatus] = useState<"idle" | "waiting_approval" | "generating" | "completed">("idle");
   const [progressMessage, setProgressMessage] = useState("");
+  const [videoProgress, setVideoProgress] = useState<{
+    currentRoom: string | null;
+    completedRooms: string[];
+    totalRooms: string[];
+    error?: string;
+  } | null>(null);
   const [floorConfigs, setFloorConfigs] = useState<FloorConfig[]>([]);
   const [vasthuConfig, setVasthuConfig] = useState<VasthuConfig>({ enabled: false, borewellDirection: "", entrancePosition: "", secondaryEntrance: "", hasLift: false });
 
@@ -53,6 +59,7 @@ const Architect = () => {
     setCurrentPlanId(null);
     setProgressStatus("idle");
     setProgressMessage("");
+    setVideoProgress(null);
     setFloorConfigs([]);
     setVasthuConfig({ enabled: false, borewellDirection: "", entrancePosition: "", secondaryEntrance: "", hasLift: false });
     setShowPayment(false);
@@ -88,6 +95,15 @@ const Architect = () => {
   useEffect(() => {
     if (!currentPlanId || progressStatus === "idle" || progressStatus === "completed") return;
 
+    const roomNames: Record<string, string> = {
+      living_room: "Living Room",
+      kitchen: "Kitchen",
+      master_bedroom: "Master Bedroom",
+      bedroom_2: "Bedroom 2",
+      bathroom: "Bathroom",
+      second_floor: "Second Floor"
+    };
+
     const pollInterval = setInterval(async () => {
       try {
         const { data: plan, error } = await supabase
@@ -101,22 +117,57 @@ const Architect = () => {
         if (plan.payment_status === "processing") {
           setProgressStatus("waiting_approval");
           setProgressMessage("Waiting for admin to verify payment...");
-        } else if (plan.payment_status === "approved" && !plan.ai_generated_file) {
+        } else if (plan.payment_status === "approved") {
+          // Check if there's video progress data
+          if (plan.ai_generated_file) {
+            try {
+              const data = JSON.parse(plan.ai_generated_file);
+              if (data.type === "video_progress") {
+                setProgressStatus("generating");
+                setVideoProgress({
+                  currentRoom: data.currentRoom,
+                  completedRooms: data.completedRooms || [],
+                  totalRooms: data.totalRooms || [],
+                  error: data.error
+                });
+                
+                if (data.status === "rate_limited" || data.status === "failed") {
+                  setProgressMessage(`Failed at ${roomNames[data.currentRoom] || data.currentRoom}: ${data.error || "Unknown error"}`);
+                  setGenerating(false);
+                  clearInterval(pollInterval);
+                  
+                  toast({
+                    variant: "destructive",
+                    title: `Video generation failed`,
+                    description: `Failed at ${roomNames[data.currentRoom] || data.currentRoom}. ${data.error || "Please try again later."}`,
+                  });
+                  return;
+                }
+                
+                setProgressMessage(`Generating ${roomNames[data.currentRoom] || data.currentRoom}...`);
+                return;
+              }
+            } catch {
+              // Not JSON or not video_progress type
+            }
+          }
           setProgressStatus("generating");
-          setProgressMessage("Generating your floor plan with AI...");
+          setProgressMessage("Starting generation...");
         } else if (plan.payment_status === "completed" && plan.ai_generated_file) {
           setProgressStatus("completed");
-          setProgressMessage("Floor plan ready!");
+          setProgressMessage("Ready!");
           setGeneratedPlan(plan.ai_generated_file);
+          setVideoProgress(null);
           setGenerating(false);
           clearInterval(pollInterval);
           
           toast({
             title: "Generation complete!",
-            description: "Your floor plan is ready to view and download.",
+            description: "Your content is ready to view and download.",
           });
         } else if (plan.payment_status === "rejected") {
           setProgressStatus("idle");
+          setVideoProgress(null);
           setGenerating(false);
           clearInterval(pollInterval);
           
@@ -125,11 +176,22 @@ const Architect = () => {
             title: "Payment verification failed",
             description: "Please check your UTR number and try again.",
           });
+        } else if (plan.payment_status === "failed") {
+          setProgressStatus("idle");
+          setVideoProgress(null);
+          setGenerating(false);
+          clearInterval(pollInterval);
+          
+          toast({
+            variant: "destructive",
+            title: "Generation failed",
+            description: "Please try again or contact support.",
+          });
         }
       } catch (error: any) {
         console.error("Error polling plan status:", error);
       }
-    }, 3000); // Poll every 3 seconds
+    }, 2000); // Poll every 2 seconds
 
     return () => clearInterval(pollInterval);
   }, [currentPlanId, progressStatus, toast]);
@@ -506,45 +568,116 @@ const Architect = () => {
                       </div>
                       <div className="flex-1">
                         <h3 className="font-semibold text-lg">
-                          {progressStatus === "waiting_approval" ? "Verifying Payment" : "Generating Plan"}
+                          {progressStatus === "waiting_approval" ? "Verifying Payment" : "Generating"}
                         </h3>
                         <p className="text-sm text-muted-foreground">{progressMessage}</p>
                       </div>
                     </div>
                     
-                    <Progress 
-                      value={progressStatus === "waiting_approval" ? 33 : 66} 
-                      className="h-2"
-                    />
-                    
-                    <div className="space-y-2 text-sm">
-                      <div className="flex items-center gap-2">
-                        {progressStatus === "waiting_approval" ? (
-                          <Loader2 className="h-4 w-4 text-primary animate-spin" />
-                        ) : (
-                          <div className="h-4 w-4 rounded-full bg-primary flex items-center justify-center">
-                            <div className="h-2 w-2 rounded-full bg-primary-foreground" />
+                    {/* Per-room progress for video generation */}
+                    {videoProgress && videoProgress.totalRooms.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Room Progress</span>
+                          <span className="font-medium">{videoProgress.completedRooms.length}/{videoProgress.totalRooms.length}</span>
+                        </div>
+                        <Progress 
+                          value={(videoProgress.completedRooms.length / videoProgress.totalRooms.length) * 100} 
+                          className="h-2"
+                        />
+                        <div className="grid gap-1.5 mt-3">
+                          {videoProgress.totalRooms.map((room) => {
+                            const roomNames: Record<string, string> = {
+                              living_room: "Living Room",
+                              kitchen: "Kitchen",
+                              master_bedroom: "Master Bedroom",
+                              bedroom_2: "Bedroom 2",
+                              bathroom: "Bathroom",
+                              second_floor: "Second Floor"
+                            };
+                            const isCompleted = videoProgress.completedRooms.includes(room);
+                            const isCurrent = videoProgress.currentRoom === room;
+                            const hasFailed = isCurrent && videoProgress.error;
+                            
+                            return (
+                              <div key={room} className="flex items-center gap-2 text-sm">
+                                {isCompleted ? (
+                                  <div className="h-4 w-4 rounded-full bg-green-500 flex items-center justify-center">
+                                    <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                  </div>
+                                ) : hasFailed ? (
+                                  <div className="h-4 w-4 rounded-full bg-destructive flex items-center justify-center">
+                                    <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                  </div>
+                                ) : isCurrent ? (
+                                  <Loader2 className="h-4 w-4 text-primary animate-spin" />
+                                ) : (
+                                  <div className="h-4 w-4 rounded-full border-2 border-muted" />
+                                )}
+                                <span className={
+                                  isCompleted ? "text-green-600 dark:text-green-400" :
+                                  hasFailed ? "text-destructive font-medium" :
+                                  isCurrent ? "text-foreground font-medium" : 
+                                  "text-muted-foreground"
+                                }>
+                                  {roomNames[room] || room}
+                                  {isCurrent && !hasFailed && " (generating...)"}
+                                  {hasFailed && " (failed)"}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {videoProgress.error && (
+                          <div className="mt-2 p-2 bg-destructive/10 border border-destructive/20 rounded text-sm text-destructive">
+                            {videoProgress.error}
                           </div>
                         )}
-                        <span className={progressStatus === "waiting_approval" ? "text-foreground font-medium" : "text-muted-foreground"}>
-                          Payment verification
-                        </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {progressStatus === "generating" ? (
-                          <Loader2 className="h-4 w-4 text-primary animate-spin" />
-                        ) : (
-                          <div className="h-4 w-4 rounded-full border-2 border-muted" />
-                        )}
-                        <span className={progressStatus === "generating" ? "text-foreground font-medium" : "text-muted-foreground"}>
-                          AI generation (15-30 seconds)
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="h-4 w-4 rounded-full border-2 border-muted" />
-                        <span className="text-muted-foreground">Ready to download</span>
-                      </div>
-                    </div>
+                    )}
+                    
+                    {/* Default progress for non-video */}
+                    {!videoProgress && (
+                      <>
+                        <Progress 
+                          value={progressStatus === "waiting_approval" ? 33 : 66} 
+                          className="h-2"
+                        />
+                        
+                        <div className="space-y-2 text-sm">
+                          <div className="flex items-center gap-2">
+                            {progressStatus === "waiting_approval" ? (
+                              <Loader2 className="h-4 w-4 text-primary animate-spin" />
+                            ) : (
+                              <div className="h-4 w-4 rounded-full bg-primary flex items-center justify-center">
+                                <div className="h-2 w-2 rounded-full bg-primary-foreground" />
+                              </div>
+                            )}
+                            <span className={progressStatus === "waiting_approval" ? "text-foreground font-medium" : "text-muted-foreground"}>
+                              Payment verification
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {progressStatus === "generating" ? (
+                              <Loader2 className="h-4 w-4 text-primary animate-spin" />
+                            ) : (
+                              <div className="h-4 w-4 rounded-full border-2 border-muted" />
+                            )}
+                            <span className={progressStatus === "generating" ? "text-foreground font-medium" : "text-muted-foreground"}>
+                              AI generation
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="h-4 w-4 rounded-full border-2 border-muted" />
+                            <span className="text-muted-foreground">Ready to download</span>
+                          </div>
+                        </div>
+                      </>
+                    )}
 
                     <div className="bg-background rounded-lg p-3 border">
                       <div className="flex items-start gap-2">
@@ -553,8 +686,10 @@ const Architect = () => {
                           <p className="font-medium mb-1">Estimated time:</p>
                           <p>
                             {progressStatus === "waiting_approval" 
-                              ? "Waiting for admin approval (usually within 5 minutes during business hours)"
-                              : "AI is generating your custom floor plan (15-30 seconds)"}
+                              ? "Waiting for admin approval (usually within 5 minutes)"
+                              : videoProgress 
+                                ? `Each room takes 1-3 minutes. Total: ${videoProgress.totalRooms.length * 2} min approx.`
+                                : "AI is generating your content (15-30 seconds)"}
                           </p>
                         </div>
                       </div>
