@@ -55,34 +55,38 @@ serve(async (req) => {
     }
 
     // Build room list based on house specifications
-    const totalSqft = sqft * floors;
-    const facingDirection = facing.charAt(0).toUpperCase() + facing.slice(1);
-    
+    // (we currently generate a set of standard interior room tours)
+
     // Define individual room videos to generate (8 seconds each)
     const roomVideos: { name: string; prompt: string }[] = [
       {
         name: "living_room",
-        prompt: `8-second video walkthrough of a modern Indian living room interior. Spacious room with comfortable sofa set, center table, TV unit with television, decorative wall art, large windows with curtains, natural light. Polished vitrified tile flooring, painted walls in elegant neutral colors, ceiling fan, false ceiling with recessed lights. Smooth cinematic camera movement. Professional real estate video quality.`
+        prompt:
+          "8-second video walkthrough of a modern Indian living room interior. Spacious room with comfortable sofa set, center table, TV unit with television, decorative wall art, large windows with curtains, natural light. Polished vitrified tile flooring, painted walls in elegant neutral colors, ceiling fan, false ceiling with recessed lights. Smooth cinematic camera movement. Professional real estate video quality.",
       },
       {
         name: "kitchen",
-        prompt: `8-second video walkthrough of a modern Indian modular kitchen interior. L-shaped countertops with granite top, wooden cabinets, stainless steel chimney, gas stove area, refrigerator space, sink with modern fittings, tile backsplash, under-cabinet lighting. Clean organized space. Smooth cinematic camera movement. Professional real estate video quality.`
+        prompt:
+          "8-second video walkthrough of a modern Indian modular kitchen interior. L-shaped countertops with granite top, wooden cabinets, stainless steel chimney, gas stove area, refrigerator space, sink with modern fittings, tile backsplash, under-cabinet lighting. Clean organized space. Smooth cinematic camera movement. Professional real estate video quality.",
       },
       {
         name: "master_bedroom",
-        prompt: `8-second video walkthrough of a modern Indian master bedroom interior. King-size bed with headboard, matching bedside tables with lamps, large wooden wardrobe with mirror, dressing area, window with curtains, AC unit on wall, ceiling fan. Polished flooring, painted walls. Smooth cinematic camera movement. Professional real estate video quality.`
+        prompt:
+          "8-second video walkthrough of a modern Indian master bedroom interior. King-size bed with headboard, matching bedside tables with lamps, large wooden wardrobe with mirror, dressing area, window with curtains, AC unit on wall, ceiling fan. Polished flooring, painted walls. Smooth cinematic camera movement. Professional real estate video quality.",
       },
       {
         name: "bathroom",
-        prompt: `8-second video walkthrough of a modern Indian bathroom interior. Wall-mounted vanity with mirror and lights, ceramic wash basin, shower area with glass partition, modern WC, wall tiles in neutral colors, geyser unit, towel rack, exhaust fan. Clean and bright. Smooth cinematic camera movement. Professional real estate video quality.`
-      }
+        prompt:
+          "8-second video walkthrough of a modern Indian bathroom interior. Wall-mounted vanity with mirror and lights, ceramic wash basin, shower area with glass partition, modern WC, wall tiles in neutral colors, geyser unit, towel rack, exhaust fan. Clean and bright. Smooth cinematic camera movement. Professional real estate video quality.",
+      },
     ];
 
     // Add additional bedrooms if BHK > 1
     if (bhk > 1) {
       roomVideos.push({
         name: "bedroom_2",
-        prompt: `8-second video walkthrough of a modern Indian bedroom interior. Double bed with headboard, wardrobe, study desk with chair near window, bedside table, window with curtains, ceiling fan. Polished flooring, painted walls in light colors. Smooth cinematic camera movement. Professional real estate video quality.`
+        prompt:
+          "8-second video walkthrough of a modern Indian bedroom interior. Double bed with headboard, wardrobe, study desk with chair near window, bedside table, window with curtains, ceiling fan. Polished flooring, painted walls in light colors. Smooth cinematic camera movement. Professional real estate video quality.",
       });
     }
 
@@ -90,7 +94,8 @@ serve(async (req) => {
     if (floors > 1) {
       roomVideos.push({
         name: "second_floor",
-        prompt: `8-second video walkthrough of a modern Indian home second floor interior. Show staircase with elegant railing leading up, landing area with decorative elements, corridor with doors to rooms, window at landing with natural light. Polished flooring, painted walls. Smooth cinematic camera movement. Professional real estate video quality.`
+        prompt:
+          "8-second video walkthrough of a modern Indian home second floor interior. Show staircase with elegant railing leading up, landing area with decorative elements, corridor with doors to rooms, window at landing with natural light. Polished flooring, painted walls. Smooth cinematic camera movement. Professional real estate video quality.",
       });
     }
 
@@ -98,11 +103,11 @@ serve(async (req) => {
 
     // Helper to update progress in database
     async function updateProgress(
-      status: string, 
-      currentRoom: string | null, 
-      completedRooms: string[], 
+      status: string,
+      currentRoom: string | null,
+      completedRooms: string[],
       error?: string,
-      completedVideos?: { name: string; url: string }[]
+      completedVideos?: { name: string; url: string }[],
     ) {
       await supabase
         .from("architect_plans")
@@ -113,10 +118,10 @@ serve(async (req) => {
             currentRoom,
             completedRooms,
             completedVideos: completedVideos || [],
-            totalRooms: roomVideos.map(r => r.name),
+            totalRooms: roomVideos.map((r) => r.name),
             error,
-            updatedAt: new Date().toISOString()
-          })
+            updatedAt: new Date().toISOString(),
+          }),
         })
         .eq("id", planId);
     }
@@ -128,7 +133,7 @@ serve(async (req) => {
 
     async function generateRoomVideo(
       room: { name: string; prompt: string },
-      apiKey: string
+      apiKey: string,
     ): Promise<RoomVideoResult> {
       console.log(`Starting video generation for: ${room.name}`);
 
@@ -148,7 +153,7 @@ serve(async (req) => {
               durationSeconds: 8,
             },
           }),
-        }
+        },
       );
 
       if (!veoResponse.ok) {
@@ -224,9 +229,7 @@ serve(async (req) => {
               return { ok: false, status: 500, message: "Failed to upload generated video." };
             }
 
-            const { data: publicUrlData } = supabase.storage
-              .from("home-videos")
-              .getPublicUrl(fileName);
+            const { data: publicUrlData } = supabase.storage.from("home-videos").getPublicUrl(fileName);
 
             console.log(`${room.name} video completed:`, publicUrlData.publicUrl);
             return { ok: true, name: room.name, url: publicUrlData.publicUrl };
@@ -243,99 +246,101 @@ serve(async (req) => {
       return { ok: false, status: 504, message: "Video generation timed out." };
     }
 
-    // Generate all room videos sequentially (to avoid rate limits)
-    const generatedVideos: { name: string; url: string }[] = [];
-    const completedRoomNames: string[] = [];
-    let rateLimitMessage: string | null = null;
-    let failedRoom: string | null = null;
+    const generationTask = async () => {
+      try {
+        // Generate all room videos sequentially (to avoid rate limits)
+        const generatedVideos: { name: string; url: string }[] = [];
+        const completedRoomNames: string[] = [];
+        let rateLimitMessage: string | null = null;
 
-    for (const room of roomVideos) {
-      // Update progress: starting this room (include completed videos)
-      await updateProgress("generating", room.name, completedRoomNames, undefined, generatedVideos);
-      
-      const result = await generateRoomVideo(room, VEO_API_KEY);
+        // Set initial progress so UI immediately shows the list
+        await updateProgress("generating", roomVideos[0]?.name ?? null, [], undefined, []);
 
-      if (result.ok) {
-        generatedVideos.push({ name: result.name, url: result.url });
-        completedRoomNames.push(result.name);
-        console.log(`✓ ${room.name} completed (${completedRoomNames.length}/${roomVideos.length})`);
-        // Update progress with newly completed video
-        await updateProgress("generating", null, completedRoomNames, undefined, generatedVideos);
-        continue;
+        for (const room of roomVideos) {
+          // Update progress: starting this room (include completed videos)
+          await updateProgress("generating", room.name, completedRoomNames, undefined, generatedVideos);
+
+          const result = await generateRoomVideo(room, VEO_API_KEY);
+
+          if (result.ok) {
+            generatedVideos.push({ name: result.name, url: result.url });
+            completedRoomNames.push(result.name);
+            console.log(`✓ ${room.name} completed (${completedRoomNames.length}/${roomVideos.length})`);
+
+            // Update progress with newly completed video
+            await updateProgress("generating", null, completedRoomNames, undefined, generatedVideos);
+            continue;
+          }
+
+          if (result.status === 429) {
+            rateLimitMessage = result.message;
+            await updateProgress("rate_limited", room.name, completedRoomNames, rateLimitMessage, generatedVideos);
+            // Keep payment_status approved so admin can retry later
+            await supabase.from("architect_plans").update({ payment_status: "approved" }).eq("id", planId);
+            return;
+          }
+
+          // For non-rate-limit errors, mark as failed
+          console.error(`✗ Room ${room.name} failed:`, result.message);
+          await updateProgress("failed", room.name, completedRoomNames, result.message, generatedVideos);
+          await supabase
+            .from("architect_plans")
+            .update({ payment_status: "failed" })
+            .eq("id", planId);
+          return;
+        }
+
+        if (generatedVideos.length === 0) {
+          console.error("No videos were generated successfully");
+          await supabase
+            .from("architect_plans")
+            .update({
+              payment_status: "failed",
+              ai_generated_file: JSON.stringify({ error: "Failed to generate room videos" }),
+            })
+            .eq("id", planId);
+          return;
+        }
+
+        console.log(`Successfully generated ${generatedVideos.length} room videos`);
+
+        // Update the plan with all video URLs
+        await supabase
+          .from("architect_plans")
+          .update({
+            payment_status: "completed",
+            ai_generated_file: JSON.stringify({
+              videos: generatedVideos,
+              type: "home_video_collection",
+              totalVideos: generatedVideos.length,
+              generatedAt: new Date().toISOString(),
+            }),
+          })
+          .eq("id", planId);
+
+        console.log("All room videos generated successfully");
+      } catch (error: unknown) {
+        console.error("Background generationTask error:", error);
+        const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
+        await supabase
+          .from("architect_plans")
+          .update({
+            payment_status: "failed",
+            ai_generated_file: JSON.stringify({ error: errorMessage }),
+          })
+          .eq("id", planId);
       }
+    };
 
-      if (result.status === 429) {
-        rateLimitMessage = result.message;
-        failedRoom = room.name;
-        await updateProgress("rate_limited", room.name, completedRoomNames, rateLimitMessage, generatedVideos);
-        break;
-      }
+    // Run generation in the background so the client call returns immediately
+    // (prevents "Failed to fetch" caused by long-running requests)
+    // @ts-ignore - EdgeRuntime is available in the runtime
+    EdgeRuntime.waitUntil(generationTask());
 
-      // For non-rate-limit errors, log and mark as failed
-      console.error(`✗ Room ${room.name} failed:`, result.message);
-      failedRoom = room.name;
-      await updateProgress("failed", room.name, completedRoomNames, result.message, generatedVideos);
-      break; // Stop on first failure to show exactly where it failed
-    }
-
-    if (rateLimitMessage) {
-      await supabase
-        .from("architect_plans")
-        .update({
-          payment_status: "approved",
-          ai_generated_file: JSON.stringify({
-            error: rateLimitMessage,
-            errorType: "rate_limited",
-          }),
-        })
-        .eq("id", planId);
-
-      return new Response(JSON.stringify({ error: rateLimitMessage, errorType: "rate_limited" }), {
-        status: 429,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Check if any videos were generated
-    if (generatedVideos.length === 0) {
-      console.error("No videos were generated successfully");
-      
-      await supabase
-        .from("architect_plans")
-        .update({ 
-          payment_status: "failed",
-          ai_generated_file: JSON.stringify({ error: "Failed to generate room videos" })
-        })
-        .eq("id", planId);
-      
-      return new Response(
-        JSON.stringify({ error: "Failed to generate room videos" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    console.log(`Successfully generated ${generatedVideos.length} room videos`);
-
-    // Update the plan with all video URLs
-    await supabase
-      .from("architect_plans")
-      .update({ 
-        payment_status: "completed",
-        ai_generated_file: JSON.stringify({ 
-          videos: generatedVideos,
-          type: "home_video_collection",
-          totalVideos: generatedVideos.length,
-          generatedAt: new Date().toISOString()
-        })
-      })
-      .eq("id", planId);
-
-    console.log("All room videos generated successfully");
-
-    return new Response(
-      JSON.stringify({ success: true, videos: generatedVideos }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    return new Response(JSON.stringify({ started: true, planId }), {
+      status: 202,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
 
   } catch (error: unknown) {
     console.error("Error in generate-home-video:", error);
