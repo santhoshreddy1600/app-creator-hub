@@ -37,6 +37,7 @@ const Architect = () => {
   const [videoProgress, setVideoProgress] = useState<{
     currentRoom: string | null;
     completedRooms: string[];
+    completedVideos: { name: string; url: string }[];
     totalRooms: string[];
     error?: string;
   } | null>(null);
@@ -127,6 +128,7 @@ const Architect = () => {
                 setVideoProgress({
                   currentRoom: data.currentRoom,
                   completedRooms: data.completedRooms || [],
+                  completedVideos: data.completedVideos || [],
                   totalRooms: data.totalRooms || [],
                   error: data.error
                 });
@@ -644,6 +646,52 @@ const Architect = () => {
                             );
                           })}
                         </div>
+                        
+                        {/* Display completed room videos in real-time */}
+                        {videoProgress.completedVideos && videoProgress.completedVideos.length > 0 && (
+                          <div className="mt-4 space-y-4">
+                            <h4 className="text-sm font-medium text-green-600 dark:text-green-400">
+                              Completed Videos ({videoProgress.completedVideos.length}/{videoProgress.totalRooms.length})
+                            </h4>
+                            {videoProgress.completedVideos.map((video, index) => {
+                              const roomDisplayNames: Record<string, string> = {
+                                living_room: "Living Room",
+                                kitchen: "Kitchen",
+                                master_bedroom: "Master Bedroom",
+                                bedroom_2: "Bedroom 2",
+                                bathroom: "Bathroom",
+                                second_floor: "Second Floor"
+                              };
+                              return (
+                                <div key={index} className="space-y-2">
+                                  <h5 className="text-xs font-medium">{roomDisplayNames[video.name] || video.name}</h5>
+                                  <div className="relative w-full aspect-video bg-muted rounded-lg overflow-hidden border">
+                                    <video 
+                                      src={video.url} 
+                                      controls
+                                      className="w-full h-full object-contain"
+                                    />
+                                  </div>
+                                  <Button 
+                                    onClick={() => {
+                                      const a = document.createElement('a');
+                                      a.href = video.url;
+                                      a.download = `${video.name}-${bhk}BHK-${sqft}sqft.mp4`;
+                                      a.click();
+                                    }}
+                                    className="w-full gap-2"
+                                    variant="outline"
+                                    size="sm"
+                                  >
+                                    <Download className="h-4 w-4" />
+                                    Download {roomDisplayNames[video.name] || video.name}
+                                  </Button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                        
                         {videoProgress.error && (
                           <div className="mt-2 p-2 bg-destructive/10 border border-destructive/20 rounded text-sm text-destructive">
                             {videoProgress.error}

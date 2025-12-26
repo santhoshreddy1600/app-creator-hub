@@ -97,7 +97,13 @@ serve(async (req) => {
     console.log(`Generating ${roomVideos.length} individual room videos (8 seconds each)...`);
 
     // Helper to update progress in database
-    async function updateProgress(status: string, currentRoom: string | null, completedRooms: string[], error?: string) {
+    async function updateProgress(
+      status: string, 
+      currentRoom: string | null, 
+      completedRooms: string[], 
+      error?: string,
+      completedVideos?: { name: string; url: string }[]
+    ) {
       await supabase
         .from("architect_plans")
         .update({
@@ -106,6 +112,7 @@ serve(async (req) => {
             status,
             currentRoom,
             completedRooms,
+            completedVideos: completedVideos || [],
             totalRooms: roomVideos.map(r => r.name),
             error,
             updatedAt: new Date().toISOString()
@@ -243,8 +250,8 @@ serve(async (req) => {
     let failedRoom: string | null = null;
 
     for (const room of roomVideos) {
-      // Update progress: starting this room
-      await updateProgress("generating", room.name, completedRoomNames);
+      // Update progress: starting this room (include completed videos)
+      await updateProgress("generating", room.name, completedRoomNames, undefined, generatedVideos);
       
       const result = await generateRoomVideo(room, VEO_API_KEY);
 
@@ -252,20 +259,22 @@ serve(async (req) => {
         generatedVideos.push({ name: result.name, url: result.url });
         completedRoomNames.push(result.name);
         console.log(`✓ ${room.name} completed (${completedRoomNames.length}/${roomVideos.length})`);
+        // Update progress with newly completed video
+        await updateProgress("generating", null, completedRoomNames, undefined, generatedVideos);
         continue;
       }
 
       if (result.status === 429) {
         rateLimitMessage = result.message;
         failedRoom = room.name;
-        await updateProgress("rate_limited", room.name, completedRoomNames, rateLimitMessage);
+        await updateProgress("rate_limited", room.name, completedRoomNames, rateLimitMessage, generatedVideos);
         break;
       }
 
       // For non-rate-limit errors, log and mark as failed
       console.error(`✗ Room ${room.name} failed:`, result.message);
       failedRoom = room.name;
-      await updateProgress("failed", room.name, completedRoomNames, result.message);
+      await updateProgress("failed", room.name, completedRoomNames, result.message, generatedVideos);
       break; // Stop on first failure to show exactly where it failed
     }
 
