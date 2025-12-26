@@ -231,11 +231,23 @@ const Architect = () => {
   };
 
   const handleUtrSubmit = async () => {
-    if (!utrNumber.trim()) {
+    const trimmedUtr = utrNumber.trim();
+    
+    if (!trimmedUtr) {
       toast({
         variant: "destructive",
         title: "UTR Required",
         description: "Please enter your UTR number",
+      });
+      return;
+    }
+
+    // Validate 12-digit UTR for video generation
+    if (!/^\d{12}$/.test(trimmedUtr)) {
+      toast({
+        variant: "destructive",
+        title: "Invalid UTR",
+        description: "UTR must be exactly 12 digits",
       });
       return;
     }
