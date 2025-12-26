@@ -191,7 +191,7 @@ const Architect = () => {
       } catch (error: any) {
         console.error("Error polling plan status:", error);
       }
-    }, 2000); // Poll every 2 seconds
+    }, 1000); // Poll every 1 second for faster feedback
 
     return () => clearInterval(pollInterval);
   }, [currentPlanId, progressStatus, toast]);
