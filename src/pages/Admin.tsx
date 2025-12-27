@@ -449,7 +449,7 @@ const Admin = () => {
 
         if (genError) {
           let errorMessage = isVideoRequest
-            ? "Failed to generate home video. Please try again."
+            ? "Failed to start home video generation. Please try again."
             : "Failed to generate floor plan. Please try again.";
 
           const status = (genError as any)?.status;
@@ -483,15 +483,14 @@ const Admin = () => {
             description: errorMessage,
             duration: 8000,
           });
-        } else if (data && !data.success) {
-          // Handle error from the function response body
+        } else if (data && (data.success === false || data.error)) {
+          // Handle explicit error payloads
           let errorMessage = data.error || "An unexpected error occurred";
-          
-          // Handle payment/credit errors from response
+
           if (data.errorType === "payment_required" || errorMessage.includes("credits")) {
             errorMessage = "AI service requires additional credits. Please add credits to your Lovable workspace. Visit Settings → Workspace → Usage.";
           }
-          
+
           toast({
             variant: "destructive",
             title: "Generation failed",
@@ -501,7 +500,9 @@ const Admin = () => {
         } else {
           toast({
             title: "Success!",
-            description: isVideoRequest ? "Home video generated successfully" : "Floor plan generated successfully",
+            description: isVideoRequest
+              ? "Home video generation started. Users can watch room-by-room progress on the Architect page."
+              : "Floor plan generated successfully",
           });
         }
       }
