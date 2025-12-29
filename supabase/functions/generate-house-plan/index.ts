@@ -55,14 +55,6 @@ serve(async (req) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-    
-    const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!geminiApiKey) {
-      return new Response(
-        JSON.stringify({ error: "Gemini API key not configured", success: false }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
 
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -489,112 +481,147 @@ serve(async (req) => {
       const entranceDir = entrancePosition.toUpperCase();
 
       if (isParking) {
-        // Parking floor - simple prompt WITHOUT Vasthu instructions (not applicable to parking)
-        return `Create a 2D architectural floor plan image of a PARKING AREA. Black and white technical drawing, top-down view with clean white background and black lines.
+        // Parking floor - 3D isometric view
+        return `Generate a PHOTOREALISTIC 3D ISOMETRIC floor plan image of a PARKING AREA for a residential building.
+
+STYLE: 3D cutaway/dollhouse view from above at 45-degree angle, like an architectural model with roof removed. Photorealistic materials and textures.
 
 INCLUDE THESE ELEMENTS:
-- 4-6 CAR PARKING SPACES labeled "PARKING" (each 9ft x 18ft)
-- DRIVEWAY (15ft wide) 
-- SECURITY CABIN (6ft x 6ft)
-- Structural PILLARS
-${hasLift && totalFloors > 1 ? `- LIFT at ${liftPosition.toUpperCase()} corner (6ft x 6ft)` : ''}
-${totalFloors > 1 ? '- STAIRCASE with UP arrow' : ''}
+- 4-6 CAR PARKING SPACES with a car visible in one spot
+- DRIVEWAY with brick/stone paving
+- SECURITY CABIN with small desk inside
+- Structural PILLARS with concrete texture
+${hasLift && totalFloors > 1 ? `- LIFT/ELEVATOR shaft at ${liftPosition.toUpperCase()} corner` : ''}
+${totalFloors > 1 ? '- STAIRCASE with visible steps going up' : ''}
 
-All labels in ENGLISH. Dimensions in FEET. Title at top: "${floorName.toUpperCase()} - PARKING".
-Professional blueprint style drawing. Generate the image now.`;
+ADD TEXT LABELS ON THE IMAGE:
+- "PARKING" with dimensions like "9x18 ft" on each parking space
+- "DRIVEWAY" label
+- "SECURITY" on the cabin
+${hasLift && totalFloors > 1 ? `- "LIFT" label` : ''}
+${totalFloors > 1 ? '- "STAIRS" label' : ''}
+
+TITLE TEXT AT TOP: "${floorName.toUpperCase()} - PARKING - ${sqftPerFloor} SQ FT"
+
+Make it look like a real 3D architectural visualization with realistic materials (concrete, brick, stone). Room names and sizes MUST be visible as text labels on the image.`;
       }
 
       // For ground floor, add entrance hall with optional secondary entrance
       let entranceSection = '';
       if (floorIndex === 0) {
-        entranceSection = `\n- MAIN ENTRANCE DOOR labeled "ENTRANCE" with arrow pointing inward at ${entranceDir} side\n- ENTRANCE HALL (10x8 ft) labeled "ENTRANCE HALL (10x8)" connecting to LIVING ROOM`;
+        entranceSection = `\n- MAIN ENTRANCE DOOR at ${entranceDir} side with elegant door design\n- ENTRANCE FOYER/HALL connecting to LIVING ROOM`;
         if (secondaryEntrance && secondaryEntrance !== 'none') {
-          entranceSection += `\n- SECONDARY ENTRANCE labeled "SERVICE ENTRY" at ${secondaryEntrance.toUpperCase()} side`;
+          entranceSection += `\n- SECONDARY SERVICE ENTRANCE at ${secondaryEntrance.toUpperCase()} side`;
         }
       }
 
-      // Residential floor - include Vasthu instructions
-      // IMPORTANT: Kitchen is ONLY on the first residential floor - NOT repeated on each floor
+      // Residential floor - 3D isometric photorealistic view with room labels
       const kitchenNote = distribution.hasKitchen 
-        ? '- Kitchen is on THIS floor (only one kitchen for entire house)' 
-        : '- NO KITCHEN on this floor (kitchen is only on ground floor)';
+        ? '- Kitchen with modern cabinets and appliances visible' 
+        : '- NO KITCHEN on this floor';
       
-      return `Create a 2D architectural floor plan image of a ${distribution.bedrooms} bedroom residential floor. Black and white technical drawing, top-down view with clean white background and black lines.
+      return `Generate a PHOTOREALISTIC 3D ISOMETRIC floor plan image of a ${distribution.bedrooms} BEDROOM residential floor. This should look like a high-end 3D architectural visualization.
 
-CRITICAL REQUIREMENTS:
-1. ALL ROOM NAMES MUST BE IN ENGLISH ONLY (e.g., "BEDROOM", "KITCHEN", "LIVING ROOM", "BATHROOM", "DINING")
-2. EVERY ROOM MUST SHOW DIMENSIONS CLEARLY like "BEDROOM 1 (12x10 ft)" or "KITCHEN (8x6 ft)"
-3. ${floorIndex === 0 ? `MAIN ENTRANCE must be labeled "ENTRANCE" with an arrow showing entry direction at ${entranceDir} side` : 'Show STAIRCASE with directional arrows'}
+STYLE REQUIREMENTS:
+- 3D ISOMETRIC/CUTAWAY view from above at 45-degree angle (dollhouse view with roof removed)
+- PHOTOREALISTIC materials: wooden floors, tiled bathrooms, furnished rooms
+- Realistic furniture placement inside each room
+- Visible wall textures, floor materials, fixtures
+- Professional architectural model quality like the image of luxury home floor plans
 
-ROOMS TO DRAW (Label each with English name and size in feet):
-${roomsList.split(', ').map(r => `- ${r}`).join('\n')}
-${floorIndex === 0 ? `- ENTRANCE (main door) at ${entranceDir} side - label it "MAIN ENTRANCE" with arrow` : ''}
-${hasLift && totalFloors > 1 ? `- LIFT (6x6 ft) at ${liftPosition.toUpperCase()}` : ''}
-${distribution.hasStairsUp ? '- STAIRCASE labeled "STAIRS UP" with UP arrow' : ''}
-${distribution.hasStairsDown ? '- STAIRCASE labeled "STAIRS DOWN" with DOWN arrow' : ''}
+ROOMS TO SHOW (each room must have NAME and SIZE labeled ON the image):
+${roomsList.split(', ').map(r => `- ${r.toUpperCase()}`).join('\n')}
+${floorIndex === 0 ? `- ENTRANCE FOYER at ${entranceDir} side` : ''}
+${hasLift && totalFloors > 1 ? `- LIFT/ELEVATOR (6x6 ft) at ${liftPosition.toUpperCase()}` : ''}
+${distribution.hasStairsUp ? '- STAIRCASE going up with visible steps' : ''}
+${distribution.hasStairsDown ? '- STAIRCASE going down with visible steps' : ''}
 
-IMPORTANT: ${kitchenNote}
+FURNITURE TO INCLUDE:
+- Beds with bedding in bedrooms
+- Sofas, coffee table, TV unit in living room
+${distribution.hasKitchen ? '- Kitchen cabinets, island, appliances' : ''}
+${distribution.hasDiningArea ? '- Dining table with chairs' : ''}
+- Bathroom fixtures (toilet, sink, shower)
+- Wardrobes in bedrooms
 
-LAYOUT RULES:
-- Write ALL labels in ENGLISH with CLEAR DIMENSIONS (e.g., "MASTER BEDROOM (12x10 ft)")
-- Use thick black walls, show door swings, window symbols
-- Add furniture outlines inside rooms
-${floorIndex === 0 ? `- MAIN ENTRANCE DOOR at ${entranceDir} side labeled "ENTRANCE" opens into LIVING ROOM` : ''}
+CRITICAL - TEXT LABELS ON IMAGE:
+Each room MUST have a text label showing:
+- ROOM NAME in bold (e.g., "MASTER BEDROOM", "LIVING ROOM", "KITCHEN")
+- ROOM SIZE in feet (e.g., "${masterW}x${masterL} ft")
+
+Example labels: "MASTER BEDROOM ${masterW}x${masterL} ft", "LIVING ROOM ${livingW}x${livingL} ft", "KITCHEN ${kitchenW}x${kitchenL} ft"
+
+TITLE AT TOP OF IMAGE: "${floorName.toUpperCase()} - ${sqftPerFloor} SQ FT - ${bhk} BHK"
+
 ${vasthuInstructions}
 
-TITLE: "${floorName.toUpperCase()} - ${sqftPerFloor} SQ FT"
-
-Professional blueprint style with English labels and clear dimensions. Generate the floor plan image now.`;
+Make it look like a premium real estate 3D floor plan visualization. High quality, detailed, with clear room labels and dimensions visible on the image.`;
     };
 
-    console.log(`Generating ${floors} floor plans with Lovable AI (Gemini Nano Banana)...`);
+    console.log(`Generating ${floors} floor plans with Lovable AI (Gemini Image Generation)...`);
 
     const floorPlanImages: string[] = [];
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    
+    if (!LOVABLE_API_KEY) {
+      console.error("LOVABLE_API_KEY not configured");
+      return new Response(
+        JSON.stringify({ error: "Lovable AI not configured", success: false }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
     
     for (let i = 0; i < floors; i++) {
       const floorPrompt = generateFloorPrompt(i, floors);
       console.log(`Generating ${floorNames[i]} plan...`);
-      console.log(`Prompt: ${floorPrompt.substring(0, 300)}...`);
+      console.log(`Prompt preview: ${floorPrompt.substring(0, 300)}...`);
 
-      // Use Gemini 2.0 Flash for image generation (supports image output)
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${geminiApiKey}`;
-      
-      const response = await fetch(geminiUrl, {
+      // Use Lovable AI Gateway with Gemini image generation model
+      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
         headers: {
+          "Authorization": `Bearer ${LOVABLE_API_KEY}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          contents: [
+          model: "google/gemini-2.5-flash-image-preview",
+          messages: [
             {
-              parts: [
-                { text: floorPrompt }
-              ]
+              role: "user",
+              content: floorPrompt
             }
           ],
-          generationConfig: {
-            responseModalities: ["TEXT", "IMAGE"]
-          }
+          modalities: ["image", "text"]
         })
       });
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error(`Gemini API error for ${floorNames[i]}:`, errorText);
+        console.error(`Lovable AI error for ${floorNames[i]}:`, response.status, errorText);
         
         if (response.status === 429) {
           return new Response(
             JSON.stringify({ 
-              error: "AI service at capacity. Please try again in a few minutes.", 
+              error: "AI service rate limited. Please try again in a few minutes.", 
               success: false 
             }),
             { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
         
+        if (response.status === 402) {
+          return new Response(
+            JSON.stringify({ 
+              error: "AI credits exhausted. Please add credits to continue.", 
+              success: false 
+            }),
+            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        
         return new Response(
           JSON.stringify({ 
-            error: `Failed to generate ${floorNames[i]} plan: ${errorText}`, 
+            error: `Failed to generate ${floorNames[i]} plan`, 
             success: false 
           }),
           { status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -602,17 +629,16 @@ Professional blueprint style with English labels and clear dimensions. Generate 
       }
 
       const data = await response.json();
-      console.log(`Gemini API response for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
+      console.log(`Lovable AI response for ${floorNames[i]} received`);
 
-      // Extract image from Gemini API response
+      // Extract image from Lovable AI response
       let imageUrl = null;
-      const candidates = data.candidates || [];
-      for (const candidate of candidates) {
-        const parts = candidate.content?.parts || [];
-        for (const part of parts) {
-          if (part.inlineData?.mimeType?.startsWith('image/') && part.inlineData?.data) {
-            // Convert base64 to data URL
-            imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+      const choices = data.choices || [];
+      for (const choice of choices) {
+        const images = choice.message?.images || [];
+        for (const img of images) {
+          if (img.image_url?.url) {
+            imageUrl = img.image_url.url;
             break;
           }
         }
@@ -620,10 +646,10 @@ Professional blueprint style with English labels and clear dimensions. Generate 
       }
       
       if (!imageUrl) {
-        console.error(`No image from Gemini API for ${floorNames[i]}:`, JSON.stringify(data));
+        console.error(`No image from Lovable AI for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
         return new Response(
           JSON.stringify({ 
-            error: `No image generated for ${floorNames[i]}. The AI may not have produced an image.`, 
+            error: `No image generated for ${floorNames[i]}. Please try again.`, 
             success: false 
           }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -635,7 +661,7 @@ Professional blueprint style with English labels and clear dimensions. Generate 
       
       // Add delay between requests to avoid rate limiting
       if (i < floors - 1) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        await new Promise(resolve => setTimeout(resolve, 3000));
       }
     }
 
