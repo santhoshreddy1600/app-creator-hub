@@ -5,13 +5,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Sparkles, Download, Clock, Loader2, Video } from "lucide-react";
+import { ArrowLeft, Sparkles, Download, Clock, Loader2, Video, ListVideo } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import FloorConfiguration, { FloorConfig, VasthuConfig } from "@/components/FloorConfiguration";
+import ArchitectChat from "@/components/ArchitectChat";
 import paymentQr100 from "@/assets/payment-qr-100.jpeg";
 import paymentQr200 from "@/assets/payment-qr-200.jpeg";
 
@@ -343,10 +344,45 @@ const Architect = () => {
             <Sparkles className="h-5 w-5 text-primary" />
             <h1 className="text-xl font-bold">AI House Plans</h1>
           </div>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="ml-auto gap-1.5"
+            onClick={() => navigate("/video-status")}
+          >
+            <ListVideo className="h-4 w-4" />
+            My Requests
+          </Button>
         </div>
       </header>
 
-      <main className="max-w-lg mx-auto px-4 py-6">
+      <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
+        {/* AI Chat for natural language generation */}
+        <ArchitectChat 
+          onPlanGenerate={(plan) => {
+            if (plan.sqft) setSqft(plan.sqft.toString());
+            if (plan.bhk) setBhk(plan.bhk.toString());
+            if (plan.facing) setFacing(plan.facing);
+            if (plan.floors) setFloors(plan.floors.toString());
+            if (plan.width) setWidth(plan.width.toString());
+            if (plan.length) setLength(plan.length.toString());
+            if (plan.planType) {
+              setPlanType(plan.planType);
+              setCurrentAmount(plan.planType === "video" ? 200 : 100);
+              setShowPayment(true);
+            }
+          }}
+        />
+
+        <div className="relative">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-background px-2 text-muted-foreground">Or use the form</span>
+          </div>
+        </div>
+
         <Card>
           <CardHeader>
             <CardTitle>Generate Your House Plan</CardTitle>
