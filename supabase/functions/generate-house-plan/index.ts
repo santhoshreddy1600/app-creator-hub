@@ -56,6 +56,14 @@ serve(async (req) => {
       );
     }
 
+    const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
+    if (!geminiApiKey) {
+      return new Response(
+        JSON.stringify({ error: "Gemini API key not configured", success: false }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -558,46 +566,40 @@ ${vasthuInstructions}
 Make it look like a premium real estate 3D floor plan visualization. High quality, detailed, with clear room labels and dimensions visible on the image.`;
     };
 
-    console.log(`Generating ${floors} floor plans with Lovable AI (Gemini Image Generation)...`);
+    console.log(`Generating ${floors} floor plans with Gemini API (3D Isometric Style)...`);
 
     const floorPlanImages: string[] = [];
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    
-    if (!LOVABLE_API_KEY) {
-      console.error("LOVABLE_API_KEY not configured");
-      return new Response(
-        JSON.stringify({ error: "Lovable AI not configured", success: false }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
     
     for (let i = 0; i < floors; i++) {
       const floorPrompt = generateFloorPrompt(i, floors);
       console.log(`Generating ${floorNames[i]} plan...`);
       console.log(`Prompt preview: ${floorPrompt.substring(0, 300)}...`);
 
-      // Use Lovable AI Gateway with Gemini image generation model
-      const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      // Use Gemini 2.0 Flash for image generation (supports image output)
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp-image-generation:generateContent?key=${geminiApiKey}`;
+      
+      const response = await fetch(geminiUrl, {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${LOVABLE_API_KEY}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: "google/gemini-2.5-flash-image-preview",
-          messages: [
+          contents: [
             {
-              role: "user",
-              content: floorPrompt
+              parts: [
+                { text: floorPrompt }
+              ]
             }
           ],
-          modalities: ["image", "text"]
+          generationConfig: {
+            responseModalities: ["TEXT", "IMAGE"]
+          }
         })
       });
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error(`Lovable AI error for ${floorNames[i]}:`, response.status, errorText);
+        console.error(`Gemini API error for ${floorNames[i]}:`, response.status, errorText);
         
         if (response.status === 429) {
           return new Response(
@@ -609,19 +611,9 @@ Make it look like a premium real estate 3D floor plan visualization. High qualit
           );
         }
         
-        if (response.status === 402) {
-          return new Response(
-            JSON.stringify({ 
-              error: "AI credits exhausted. Please add credits to continue.", 
-              success: false 
-            }),
-            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-        
         return new Response(
           JSON.stringify({ 
-            error: `Failed to generate ${floorNames[i]} plan`, 
+            error: `Failed to generate ${floorNames[i]} plan: ${response.status}`, 
             success: false 
           }),
           { status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -629,16 +621,17 @@ Make it look like a premium real estate 3D floor plan visualization. High qualit
       }
 
       const data = await response.json();
-      console.log(`Lovable AI response for ${floorNames[i]} received`);
+      console.log(`Gemini API response for ${floorNames[i]} received`);
 
-      // Extract image from Lovable AI response
+      // Extract image from Gemini API response
       let imageUrl = null;
-      const choices = data.choices || [];
-      for (const choice of choices) {
-        const images = choice.message?.images || [];
-        for (const img of images) {
-          if (img.image_url?.url) {
-            imageUrl = img.image_url.url;
+      const candidates = data.candidates || [];
+      for (const candidate of candidates) {
+        const parts = candidate.content?.parts || [];
+        for (const part of parts) {
+          if (part.inlineData?.mimeType?.startsWith('image/') && part.inlineData?.data) {
+            // Convert base64 to data URL
+            imageUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
             break;
           }
         }
@@ -646,7 +639,7 @@ Make it look like a premium real estate 3D floor plan visualization. High qualit
       }
       
       if (!imageUrl) {
-        console.error(`No image from Lovable AI for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
+        console.error(`No image from Gemini API for ${floorNames[i]}:`, JSON.stringify(data).substring(0, 500));
         return new Response(
           JSON.stringify({ 
             error: `No image generated for ${floorNames[i]}. Please try again.`, 
