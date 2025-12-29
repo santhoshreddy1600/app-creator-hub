@@ -29,6 +29,7 @@ const Architect = () => {
   const [showPayment, setShowPayment] = useState(false);
   const [showUtrInput, setShowUtrInput] = useState(false);
   const [utrNumber, setUtrNumber] = useState("");
+  const [isSubmittingUtr, setIsSubmittingUtr] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState("");
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
@@ -278,8 +279,9 @@ const Architect = () => {
 
   const handleUtrSubmit = async () => {
     console.log("UTR Submit clicked, utrNumber:", utrNumber);
+
     const trimmedUtr = utrNumber.trim();
-    
+
     if (!trimmedUtr) {
       toast({
         variant: "destructive",
@@ -299,11 +301,27 @@ const Architect = () => {
       return;
     }
 
+    if (isSubmittingUtr) return;
+
+    setIsSubmittingUtr(true);
     console.log("Validation passed, proceeding with submission...");
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError) throw userError;
+      if (!user) {
+        toast({
+          variant: "destructive",
+          title: "Session expired",
+          description: "Please sign in again to submit your UTR.",
+        });
+        navigate("/auth");
+        return;
+      }
 
       // Create plan record with floor configurations
       const { data: planData, error: planError } = await supabase
@@ -317,7 +335,7 @@ const Architect = () => {
           payment_status: "processing",
           plan_type: planType,
           amount: currentAmount,
-          utr_number: utrNumber.trim(),
+          utr_number: trimmedUtr,
           width: width ? parseFloat(width) : null,
           length: length ? parseFloat(length) : null,
           floor_configurations: floorConfigs.length > 0 ? floorConfigs : null,
@@ -326,7 +344,12 @@ const Architect = () => {
         .select()
         .single();
 
-      if (planError) throw planError;
+      if (planError) {
+        console.error("UTR submit insert failed:", planError);
+        throw planError;
+      }
+
+      console.log("UTR submit insert success, planId:", planData?.id);
 
       setCurrentPlanId(planData.id);
       setShowUtrInput(false);
@@ -339,43 +362,57 @@ const Architect = () => {
         description: "Your payment is being verified. You'll be notified once approved.",
       });
 
-      // Send notification to admins
+      // Send notification to admins (non-blocking)
       try {
         const { data: profile } = await supabase
-          .from('profiles')
-          .select('full_name, phone')
-          .eq('id', user.id)
+          .from("profiles")
+          .select("full_name, phone")
+          .eq("id", user.id)
           .single();
 
-        await supabase.functions.invoke('notify-admin-utr', {
+        const { data: notifyData, error: notifyErr } = await supabase.functions.invoke("notify-admin-utr", {
           body: {
             planId: planData.id,
-            userName: profile?.full_name || 'Unknown User',
-            userPhone: profile?.phone || '',
+            userName: profile?.full_name || "Unknown User",
+            userPhone: profile?.phone || "",
             bhk: parseInt(bhk),
             sqft: parseInt(sqft),
             floors: parseInt(floors),
             facing,
-            utrNumber: utrNumber.trim(),
+            utrNumber: trimmedUtr,
             amount: currentAmount,
             planType: planType,
             width: width ? parseFloat(width) : null,
             length: length ? parseFloat(length) : null,
             floorConfigurations: floorConfigs.length > 0 ? floorConfigs : null,
             vasthuConfig: vasthuConfig.enabled ? vasthuConfig : null,
-          }
+          },
         });
+
+        if (notifyErr) {
+          console.error("Failed to notify admin:", notifyErr);
+        } else {
+          console.log("notify-admin-utr result:", notifyData);
+        }
       } catch (notifyError) {
-        console.error('Failed to notify admin:', notifyError);
+        console.error("Failed to notify admin:", notifyError);
       }
+
+      // Bring the progress section into view
+      requestAnimationFrame(() => {
+        document.getElementById("generation-status")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
     } catch (error: any) {
+      console.error("UTR submission failed:", error);
       toast({
         variant: "destructive",
         title: "Submission failed",
-        description: error.message,
+        description: error?.message || "Something went wrong. Please try again.",
       });
       setGenerating(false);
       setProgressStatus("idle");
+    } finally {
+      setIsSubmittingUtr(false);
     }
   };
 
@@ -1310,9 +1347,16 @@ const Architect = () => {
             <Button 
               onClick={handleUtrSubmit} 
               className="w-full"
-              disabled={!utrNumber.trim() || utrNumber.trim().length !== 12}
+              disabled={isSubmittingUtr || !/^\d{12}$/.test(utrNumber.trim())}
             >
-              Submit UTR
+              {isSubmittingUtr ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                "Submit UTR"
+              )}
             </Button>
           </div>
         </DialogContent>
