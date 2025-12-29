@@ -277,6 +277,7 @@ const Architect = () => {
   };
 
   const handleUtrSubmit = async () => {
+    console.log("UTR Submit clicked, utrNumber:", utrNumber);
     const trimmedUtr = utrNumber.trim();
     
     if (!trimmedUtr) {
@@ -288,7 +289,7 @@ const Architect = () => {
       return;
     }
 
-    // Validate 12-digit UTR for video generation
+    // Validate 12-digit UTR
     if (!/^\d{12}$/.test(trimmedUtr)) {
       toast({
         variant: "destructive",
@@ -297,6 +298,8 @@ const Architect = () => {
       });
       return;
     }
+
+    console.log("Validation passed, proceeding with submission...");
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -1304,7 +1307,11 @@ const Architect = () => {
             <p className="text-xs text-muted-foreground text-center">
               You can find the UTR number in your payment confirmation message or UPI app transaction history
             </p>
-            <Button onClick={handleUtrSubmit} className="w-full">
+            <Button 
+              onClick={handleUtrSubmit} 
+              className="w-full"
+              disabled={!utrNumber.trim() || utrNumber.trim().length !== 12}
+            >
               Submit UTR
             </Button>
           </div>
