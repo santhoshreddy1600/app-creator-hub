@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Sparkles, Download, Clock, Loader2, Video, ListVideo } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ArrowLeft, Sparkles, Download, Clock, Loader2, Video, ListVideo, MessageCircle, Image, Play, BarChart3, X, RefreshCw } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
@@ -44,6 +45,10 @@ const Architect = () => {
   } | null>(null);
   const [floorConfigs, setFloorConfigs] = useState<FloorConfig[]>([]);
   const [vasthuConfig, setVasthuConfig] = useState<VasthuConfig>({ enabled: false, borewellDirection: "", entrancePosition: "", secondaryEntrance: "", hasLift: false });
+  const [showChat, setShowChat] = useState(false);
+  const [showFeaturesPanel, setShowFeaturesPanel] = useState(false);
+  const [userStats, setUserStats] = useState<{ totalPlans: number; totalVideos: number; completedPlans: { id: string; type: string; createdAt: string; file: string | null }[] }>({ totalPlans: 0, totalVideos: 0, completedPlans: [] });
+  const [loadingStats, setLoadingStats] = useState(true);
 
   const handleFloorConfigChange = (configs: FloorConfig[], vasthu: VasthuConfig) => {
     setFloorConfigs(configs);
@@ -76,6 +81,44 @@ const Architect = () => {
       setSqft(calculatedSqft);
     }
   }, [width, length]);
+
+  // Fetch user stats
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { data: plans, error } = await supabase
+          .from("architect_plans")
+          .select("id, plan_type, created_at, ai_generated_file, payment_status")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        const completedPlans = (plans || [])
+          .filter(p => p.payment_status === "completed" && p.ai_generated_file)
+          .map(p => ({
+            id: p.id,
+            type: p.plan_type,
+            createdAt: p.created_at,
+            file: p.ai_generated_file
+          }));
+
+        const totalPlans = completedPlans.filter(p => p.type === "2d").length;
+        const totalVideos = completedPlans.filter(p => p.type === "video").length;
+
+        setUserStats({ totalPlans, totalVideos, completedPlans });
+      } catch (error) {
+        console.error("Error fetching stats:", error);
+      } finally {
+        setLoadingStats(false);
+      }
+    };
+
+    fetchStats();
+  }, []);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -336,7 +379,7 @@ const Architect = () => {
   return (
     <div className="min-h-screen bg-background pb-20">
       <header className="sticky top-0 bg-background/95 backdrop-blur-sm border-b border-border z-40">
-        <div className="max-w-lg mx-auto px-4 py-4 flex items-center gap-4">
+        <div className="max-w-lg mx-auto px-4 py-4 flex items-center gap-2">
           <Button variant="ghost" size="icon" onClick={() => navigate("/")}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
@@ -344,44 +387,184 @@ const Architect = () => {
             <Sparkles className="h-5 w-5 text-primary" />
             <h1 className="text-xl font-bold">AI House Plans</h1>
           </div>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="ml-auto gap-1.5"
-            onClick={() => navigate("/video-status")}
-          >
-            <ListVideo className="h-4 w-4" />
-            My Requests
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            {/* AI Chat Button */}
+            <Button 
+              variant={showChat ? "default" : "outline"}
+              size="sm" 
+              className="gap-1.5"
+              onClick={() => setShowChat(!showChat)}
+            >
+              <MessageCircle className="h-4 w-4" />
+              AI Chat
+            </Button>
+            {/* Features Panel Button */}
+            <Sheet open={showFeaturesPanel} onOpenChange={setShowFeaturesPanel}>
+              <SheetTrigger asChild>
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <BarChart3 className="h-4 w-4" />
+                  Stats
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-[320px] sm:w-[400px]">
+                <SheetHeader>
+                  <SheetTitle className="flex items-center gap-2">
+                    <BarChart3 className="h-5 w-5 text-primary" />
+                    Your Generation Stats
+                  </SheetTitle>
+                </SheetHeader>
+                <div className="mt-6 space-y-6">
+                  {/* Stats Cards */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <Card className="bg-primary/5 border-primary/20">
+                      <CardContent className="pt-4 text-center">
+                        <Image className="h-8 w-8 mx-auto text-primary mb-2" />
+                        <p className="text-3xl font-bold">{userStats.totalPlans}</p>
+                        <p className="text-sm text-muted-foreground">Plans Generated</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="bg-primary/5 border-primary/20">
+                      <CardContent className="pt-4 text-center">
+                        <Video className="h-8 w-8 mx-auto text-primary mb-2" />
+                        <p className="text-3xl font-bold">{userStats.totalVideos}</p>
+                        <p className="text-sm text-muted-foreground">Videos Generated</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Quick Actions */}
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-semibold">Quick Actions</h3>
+                    <Button 
+                      variant="outline" 
+                      className="w-full justify-start gap-2"
+                      onClick={() => {
+                        setShowFeaturesPanel(false);
+                        navigate("/video-status");
+                      }}
+                    >
+                      <ListVideo className="h-4 w-4" />
+                      View All Requests
+                    </Button>
+                  </div>
+
+                  {/* Completed Plans for Replay */}
+                  {userStats.completedPlans.length > 0 && (
+                    <div className="space-y-3">
+                      <h3 className="text-sm font-semibold flex items-center gap-2">
+                        <RefreshCw className="h-4 w-4" />
+                        Replay / Download
+                      </h3>
+                      <div className="max-h-[300px] overflow-y-auto space-y-2">
+                        {userStats.completedPlans.slice(0, 10).map((plan) => (
+                          <Card key={plan.id} className="bg-muted/50">
+                            <CardContent className="p-3 flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                {plan.type === "video" ? (
+                                  <Video className="h-4 w-4 text-primary" />
+                                ) : (
+                                  <Image className="h-4 w-4 text-primary" />
+                                )}
+                                <div>
+                                  <p className="text-sm font-medium">{plan.type === "video" ? "Home Video" : "Floor Plan"}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {new Date(plan.createdAt).toLocaleDateString()}
+                                  </p>
+                                </div>
+                              </div>
+                              {plan.file && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    if (plan.type === "video") {
+                                      try {
+                                        const data = JSON.parse(plan.file!);
+                                        if (data.videos && data.videos.length > 0) {
+                                          window.open(data.videos[0].url, "_blank");
+                                        }
+                                      } catch {
+                                        window.open(plan.file!, "_blank");
+                                      }
+                                    } else {
+                                      window.open(plan.file!, "_blank");
+                                    }
+                                  }}
+                                >
+                                  <Play className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {loadingStats && (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    </div>
+                  )}
+
+                  {!loadingStats && userStats.completedPlans.length === 0 && (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <p className="text-sm">No completed generations yet.</p>
+                      <p className="text-xs mt-1">Create your first plan to see stats!</p>
+                    </div>
+                  )}
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
         </div>
       </header>
 
       <main className="max-w-lg mx-auto px-4 py-6 space-y-6">
-        {/* AI Chat for natural language generation */}
-        <ArchitectChat 
-          onPlanGenerate={(plan) => {
-            if (plan.sqft) setSqft(plan.sqft.toString());
-            if (plan.bhk) setBhk(plan.bhk.toString());
-            if (plan.facing) setFacing(plan.facing);
-            if (plan.floors) setFloors(plan.floors.toString());
-            if (plan.width) setWidth(plan.width.toString());
-            if (plan.length) setLength(plan.length.toString());
-            if (plan.planType) {
-              setPlanType(plan.planType);
-              setCurrentAmount(plan.planType === "video" ? 200 : 100);
-              setShowPayment(true);
-            }
-          }}
-        />
+        {/* AI Chat - Collapsible */}
+        {showChat && (
+          <div className="relative">
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-muted z-10"
+              onClick={() => setShowChat(false)}
+            >
+              <X className="h-3 w-3" />
+            </Button>
+            <ArchitectChat 
+              onPlanGenerate={(plan) => {
+                if (plan.sqft) setSqft(plan.sqft.toString());
+                if (plan.bhk) setBhk(plan.bhk.toString());
+                if (plan.facing) setFacing(plan.facing);
+                if (plan.floors) setFloors(plan.floors.toString());
+                if (plan.width) setWidth(plan.width.toString());
+                if (plan.length) setLength(plan.length.toString());
+                if (plan.planType) {
+                  setPlanType(plan.planType);
+                  setCurrentAmount(plan.planType === "video" ? 200 : 100);
+                  setShowPayment(true);
+                }
+              }}
+            />
+          </div>
+        )}
 
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t" />
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-background px-2 text-muted-foreground">Or use the form</span>
-          </div>
-        </div>
+        {/* Prompt to open chat if not shown */}
+        {!showChat && (
+          <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20 cursor-pointer hover:bg-primary/10 transition-colors" onClick={() => setShowChat(true)}>
+            <CardContent className="py-4 flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
+                <MessageCircle className="h-5 w-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <p className="font-medium">Use AI Chat to generate plans</p>
+                <p className="text-sm text-muted-foreground">Describe your dream home in natural language</p>
+              </div>
+              <Sparkles className="h-5 w-5 text-primary" />
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
