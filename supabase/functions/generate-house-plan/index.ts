@@ -530,19 +530,21 @@ Make it look like a real 3D architectural visualization with realistic materials
       
       return `Generate a PHOTOREALISTIC 3D ISOMETRIC floor plan image of a ${distribution.bedrooms} BEDROOM residential floor. This should look like a high-end 3D architectural visualization.
 
+CRITICAL LANGUAGE REQUIREMENT: ALL text labels MUST be in ENGLISH ONLY. Do NOT use any other language.
+
 STYLE REQUIREMENTS:
 - 3D ISOMETRIC/CUTAWAY view from above at 45-degree angle (dollhouse view with roof removed)
 - PHOTOREALISTIC materials: wooden floors, tiled bathrooms, furnished rooms
 - Realistic furniture placement inside each room
 - Visible wall textures, floor materials, fixtures
-- Professional architectural model quality like the image of luxury home floor plans
+- Professional architectural model quality like luxury home floor plans
 
-ROOMS TO SHOW (each room must have NAME and SIZE labeled ON the image):
+ROOMS TO INCLUDE WITH ENGLISH LABELS AND DIMENSIONS:
 ${roomsList.split(', ').map(r => `- ${r.toUpperCase()}`).join('\n')}
-${floorIndex === 0 ? `- ENTRANCE FOYER at ${entranceDir} side` : ''}
-${hasLift && totalFloors > 1 ? `- LIFT/ELEVATOR (6x6 ft) at ${liftPosition.toUpperCase()}` : ''}
-${distribution.hasStairsUp ? '- STAIRCASE going up with visible steps' : ''}
-${distribution.hasStairsDown ? '- STAIRCASE going down with visible steps' : ''}
+${floorIndex === 0 ? `- MAIN ENTRANCE at ${entranceDir} side` : ''}
+${hasLift && totalFloors > 1 ? `- LIFT (6x6 ft) at ${liftPosition.toUpperCase()}` : ''}
+${distribution.hasStairsUp ? '- STAIRCASE UP with visible steps' : ''}
+${distribution.hasStairsDown ? '- STAIRCASE DOWN with visible steps' : ''}
 
 FURNITURE TO INCLUDE:
 - Beds with bedding in bedrooms
@@ -552,18 +554,28 @@ ${distribution.hasDiningArea ? '- Dining table with chairs' : ''}
 - Bathroom fixtures (toilet, sink, shower)
 - Wardrobes in bedrooms
 
-CRITICAL - TEXT LABELS ON IMAGE:
-Each room MUST have a text label showing:
-- ROOM NAME in bold (e.g., "MASTER BEDROOM", "LIVING ROOM", "KITCHEN")
-- ROOM SIZE in feet (e.g., "${masterW}x${masterL} ft")
+MANDATORY TEXT LABELS (ENGLISH ONLY):
+Every room MUST have a visible text label with:
+1. ROOM NAME in ENGLISH (e.g., "MASTER BEDROOM", "LIVING ROOM", "KITCHEN", "BATHROOM", "BALCONY", "DINING")
+2. ROOM SIZE in feet format (e.g., "12x14 ft")
 
-Example labels: "MASTER BEDROOM ${masterW}x${masterL} ft", "LIVING ROOM ${livingW}x${livingL} ft", "KITCHEN ${kitchenW}x${kitchenL} ft"
+EXACT LABELS TO USE:
+- "MASTER BEDROOM (${masterW}x${masterL} ft)"
+- "BEDROOM (${bedroomW}x${bedroomL} ft)" for other bedrooms
+- "LIVING ROOM (${livingW}x${livingL} ft)"
+- "KITCHEN (${kitchenW}x${kitchenL} ft)"
+- "DINING (${diningW}x${diningL} ft)"
+- "BATHROOM (${bathW}x${bathL} ft)"
+- "BALCONY (${balconyW}x${balconyL} ft)"
+${floorIndex === 0 ? `- "MAIN ENTRANCE"` : ''}
+${distribution.hasStairsUp || distribution.hasStairsDown ? '- "STAIRCASE"' : ''}
+${hasLift && totalFloors > 1 ? '- "LIFT"' : ''}
 
-TITLE AT TOP OF IMAGE: "${floorName.toUpperCase()} - ${sqftPerFloor} SQ FT - ${bhk} BHK"
+TITLE AT TOP: "${floorName.toUpperCase()} - ${sqftPerFloor} SQ FT - ${bhk} BHK"
 
 ${vasthuInstructions}
 
-Make it look like a premium real estate 3D floor plan visualization. High quality, detailed, with clear room labels and dimensions visible on the image.`;
+IMPORTANT: All room names and labels must be written in ENGLISH only. No Hindi, Telugu, or any other language. The labels should be clearly visible white or black text on the floor plan.`;
     };
 
     console.log(`Generating ${floors} floor plans with Gemini API (3D Isometric Style)...`);
